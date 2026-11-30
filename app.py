@@ -731,10 +731,11 @@ def poster_materials(fill_id: str, update_partner: bool = False):
                 kit_link = existing_kit
             except Exception as e:
                 notion_error = str(e)
-        elif not existing_kit and notionmod.configured():
+        elif notionmod.configured():
+            # No Notion page yet (none, or only the old html link): create one and keep it as the kit link.
             try:
                 notion_url = notionmod.create_mp_page(**page_kw)
-                kit_link = html_url or notion_url
+                kit_link = notion_url or html_url
             except Exception as e:
                 notion_error = str(e)
         partner_conflict = False
@@ -798,7 +799,7 @@ def poster_materials(fill_id: str, update_partner: bool = False):
             "html_url": html_url,
             "notion_url": notion_url,
             "notion_error": notion_error,
-            "hint": "" if notion_url else notionmod.MISSING,
+            "hint": "" if (notion_url or notionmod.configured()) else notionmod.MISSING,
             "partner_conflict": partner_conflict,
             "partner_id": partner_id,
         }
