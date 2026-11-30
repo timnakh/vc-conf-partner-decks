@@ -12,6 +12,13 @@ import urllib.request
 from materials import notion_children, page_title
 
 VERSION = "2022-06-28"
+# create-page "position" (insert after a block) needs the newer API version
+POSITION_VERSION = "2026-03-11"
+ICON = "💌"
+# Sections of the parent page (plain text lines). Media partners go to the first one;
+# speaker-partners go to the speakers block. Override with section=... in the kit call.
+SECTION_DEFAULT = "Tim"
+SECTION_SPEAKER = "Masha/Tim"
 MISSING = (
     "Нет Notion. Создай Internal integration на notion.so/my-integrations, "
     "открой родительскую страницу → ••• → Connections → добавь интеграцию, "
@@ -68,9 +75,56 @@ def _uuid(raw: str) -> str:
     return f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
 
 
+def _children(page_id: str) -> list[dict]:
+    out: list[dict] = []
+    cursor = ""
+    while True:
+        path = f"blocks/{page_id}/children?page_size=100"
+        if cursor:
+            path += "&start_cursor=" + urllib.parse.quote(cursor)
+        body = _api("GET", path)
+        out.extend(body.get("results") or [])
+        if not body.get("has_more"):
+            break
+        cursor = body.get("next_cursor") or ""
+        if not cursor:
+            break
+    return out
+
+
+def _block_text(block: dict) -> str:
+    t = block.get("type") or ""
+    rich = (block.get(t) or {}).get("rich_text") or []
+    return "".join(r.get("plain_text") or "" for r in rich).strip()
+
+
+def section_anchor(parent: str, section: str) -> str:
+    """Id of the block to insert after: the last page in the named section
+    (or the section's own header line if it has no pages yet). "" if not found."""
+    want = (section or "").strip().lower()
+    if not want:
+        return ""
+    anchor = ""
+    inside = False
+    for b in _children(parent):
+        t = b.get("type")
+        if t == "child_page":
+            if inside:
+                anchor = b["id"]
+            continue
+        text = _block_text(b)
+        if inside and text:
+            break  # next section header
+        if text.lower() == want:
+            inside = True
+            anchor = b["id"]
+    return anchor
+
+
 def create_mp_page(
     *,
     company: str,
+    section: str = "",
     track_url: str,
     promo: str,
     poster_url: str,
@@ -90,7 +144,7 @@ def create_mp_page(
     parent = _uuid(os.environ["NOTION_PARENT_PAGE_ID"])
     payload = {
         "parent": {"page_id": parent},
-        "icon": {"type": "emoji", "emoji": "🎯"},
+        "icon": {"type": "emoji", "emoji": ICON},
         "properties": {
             "title": {
                 "title": [{"type": "text", "text": {"content": page_title(company)}}]
@@ -113,26 +167,41 @@ def create_mp_page(
             speaker_topic=speaker_topic,
         ),
     }
-    cover = poster_banner_url or poster_url
-    if cover:
-        payload["cover"] = {"type": "external", "external": {"url": cover}}
-    data = json.dumps(payload).encode()
-    req = urllib.request.Request(
-        "https://api.notion.com/v1/pages",
-        data=data,
-        method="POST",
-        headers={
-            "Authorization": "Bearer " + os.environ["NOTION_TOKEN"].strip(),
-            "Notion-Version": VERSION,
-            "Content-Type": "application/json",
-        },
-    )
+    # No cover image on kit pages (Tim: never add one).
+    if not section:
+        section = SECTION_SPEAKER if is_speaker else SECTION_DEFAULT
+    anchor = ""
     try:
-        with urllib.request.urlopen(req, timeout=40) as resp:
-            body = json.loads(resp.read().decode())
-    except urllib.error.HTTPError as e:
-        detail = e.read().decode()[:800]
-        raise RuntimeError(f"Notion {e.code}: {detail}") from e
+        anchor = section_anchor(parent, section)
+    except Exception:
+        anchor = ""
+
+    def _post(version: str, body: dict) -> dict:
+        req = urllib.request.Request(
+            "https://api.notion.com/v1/pages",
+            data=json.dumps(body).encode(),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + os.environ["NOTION_TOKEN"].strip(),
+                "Notion-Version": version,
+                "Content-Type": "application/json",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=40) as resp:
+                return json.loads(resp.read().decode())
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode()[:800]
+            raise RuntimeError(f"Notion {e.code}: {detail}") from e
+
+    body = None
+    if anchor:
+        try:
+            body = _post(POSITION_VERSION, dict(payload, position={"type": "after_block", "after_block": {"id": anchor}}))
+        except Exception:
+            body = None
+    if body is None:
+        body = _post(VERSION, payload)
     url = body.get("url") or ""
     if not url:
         raise RuntimeError("Notion не вернул url страницы")
