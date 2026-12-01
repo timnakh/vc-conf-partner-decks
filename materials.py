@@ -278,6 +278,12 @@ def _code_plain(short: str) -> str:
     return host + ".\u200b" + rest
 
 
+# Post 1 final copy (approved by Max, Dec 1 2026). Speaker line is fixed: names + one proof point each.
+P1_SPEAKERS = ("David Cohen (Techstars), Karen Page (B Capital, $12B+ AUM), "
+               "Carolin Wais (Plug and Play, backed PayPal and Dropbox) and "
+               "Ray Wu (Alumni Ventures, 1,600+ portfolio companies)")
+
+
 def copies(c: dict) -> list[dict]:
     p, code, link = c["partner"], c["code"], c["link"]
     li = c["code_url"]
@@ -295,25 +301,24 @@ def copies(c: dict) -> list[dict]:
             "title": "Post 1: Announcement",
             "when": c["post1_when"],
             "kicker": "ON JAN 27–29, ONLINE",
-            "headline": "Pitch your startup 1:1 to matched investors at Virtual VC Conf",
+            "headline": "12 investor meetings in one day, guaranteed",
             "newsletter": _blocks(
-                f"{p} is partnering with Virtual VC Conf: three days online with VCs, angels, family offices and LPs. Speakers include {p1}.",
+                "Raising in 2027? Get 12 investor meetings in one day.",
+                "At Virtual VC Conf (Jan 27-29, online), founders get **12 guaranteed 1:1 pitches** with active investors in their sector, stage and region. If you get fewer than 12, your pass is **fully refunded**.",
+                f"It's the largest online conference for founders and investors: 8,800+ registered for the last edition. Speakers include {P1_SPEAKERS}.",
                 who,
-                f"**For founders raising now:** get a pass with 8-minute 1:1 pitch calls on Day 2, with investors matched to your sector, stage and geography. Pass prices go up as the event gets closer, so today's price is the lowest. Code {code} gives 10% off any pass.",
-                "**Just want to listen in?** The Day 1 panels with top VCs are free to watch.",
-                "**Investors:** get a free 3-day pass for committing to 15 founder pitches on Day 2.",
-                f"Register at {link}",
+                "Day 1 with top VC panels is free to watch.",
+                f"Prices go up as the event gets closer. Get 10% off any pass with code **{code}**:\n{link}",
+                "Investors: apply for free at the same link.",
             ),
             "linkedin": _li(
                 c,
-                "Raising in 2027? Here's a fast way to get in front of investors.\n\n"
-                f"Virtual VC Conf, Jan 27–29, 100% online. Speakers include {p1f}.\n\n"
-                "→ Day 1: VC panels + 25+ breakout rooms led by 100+ VCs & angels (free to watch)\n"
-                "→ Day 2: 8-min 1:1 pitch calls with investors matched to your sector and stage\n"
-                "→ Day 3: family office & LP insights + 10+ rooms led by 30+ FOs & LPs\n\n"
-                f"Pass prices go up as the event gets closer. Code {code} gives 10% off any pass.\n\n"
-                "Investors: free 3-day pass for committing to 15 founder pitches.\n\n"
-                f"Register: {li}",
+                "Raising in 2027? Get 12 investor meetings in one day.\n\n"
+                "At Virtual VC Conf (Jan 27-29, online), founders get 12 guaranteed 1:1 pitches with active investors in their sector, stage and region. If you get fewer than 12, your pass is fully refunded.\n\n"
+                f"It's the largest online conference for founders and investors: 8,800+ registered for the last edition. Speakers include {P1_SPEAKERS}.\n\n"
+                "Day 1 with top VC panels is free to watch.\n\n"
+                f"Prices go up as the event gets closer. Get 10% off any pass with code {code}:\n{li}\n\n"
+                "Investors: apply for free at the same link.",
             ),
             "note": POSTER_NOTE,
             "banner_hint": BANNER_HINT,
