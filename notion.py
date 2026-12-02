@@ -35,7 +35,7 @@ def configured() -> bool:
 
 def is_notion_url(url: str) -> bool:
     host = (url or "").lower()
-    return "notion.so" in host or "notion.site" in host
+    return "notion.so" in host or "notion.site" in host or "notion.com" in host
 
 
 def _page_id(url: str) -> str:
