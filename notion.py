@@ -264,7 +264,45 @@ def link_nav(page_id: str) -> None:
     pid = page_id.replace("-", "")
     for nav, sec in ((NAV_FOUNDERS, SEC_FOUNDERS), (NAV_INVESTORS, SEC_INVESTORS)):
         if nav in navs and sec in heads:
-            href = f"https://www.notion.so/{pid}#{heads[sec].replace('-', '')}"
+            site = os.environ.get("NOTION_SITE", "inniches.notion.site").strip()
+            href = f"https://{site}/{pid}#{heads[sec].replace('-', '')}"
             _api("PATCH", f"blocks/{navs[nav]}", {"heading_2": {"rich_text": [
                 {"type": "text", "text": {"content": nav, "link": {"url": href}}}
             ]}})
+
+
+def swap_poster_images(url: str, new_urls: dict) -> dict:
+    """Replace the three founder poster images at the top of a kit page (before the first H1/H2 post),
+    keeping all text. new_urls: {"banner": url, "square": url, "portrait": url}. Kind is detected by aspect ratio."""
+    import io as _io
+    from PIL import Image as _Image
+
+    page_id = _page_id(url)
+    blocks = _children(page_id)
+    done = {}
+    for b in blocks:
+        t = b.get("type")
+        if t in ("heading_1", "heading_2") and done:
+            break
+        if t != "image":
+            continue
+        img = b["image"]
+        src = (img.get("file") or {}).get("url") or (img.get("external") or {}).get("url") or ""
+        kind = ""
+        try:
+            req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0 (vc-conf-partner-decks)"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                w, h = _Image.open(_io.BytesIO(r.read())).size
+            ratio = w / max(1, h)
+            kind = "banner" if ratio > 1.5 else ("square" if ratio > 0.9 else "portrait")
+        except Exception:
+            continue
+        if kind in done or not new_urls.get(kind):
+            continue
+        _api("PATCH", f"blocks/{page_id}/children", {
+            "children": [{"object": "block", "type": "image", "image": {"type": "external", "external": {"url": new_urls[kind]}}}],
+            "after": b["id"],
+        })
+        _api("DELETE", f"blocks/{b['id']}")
+        done[kind] = True
+    return done

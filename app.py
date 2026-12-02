@@ -1519,6 +1519,26 @@ def api_partner_posters(pid: int):
     return out
 
 
+@app.post("/api/partners/{pid}/swap-posters")
+def api_swap_posters(pid: int):
+    """Put the partner's current founder posters into its Notion page in place of the old ones; text untouched."""
+    p = partners.get_partner(pid)
+    if p.get("is_speaker"):
+        raise HTTPException(400, "спикер-партнер: не трогаю")
+    url = p.get("notion_page_url") or ""
+    if not notionmod.is_notion_url(url):
+        raise HTTPException(400, "у партнера нет страницы в Notion")
+    try:
+        done = notionmod.swap_poster_images(url, {
+            "banner": p.get("poster_banner_url") or "",
+            "square": p.get("poster_square_url") or "",
+            "portrait": p.get("poster_url") or "",
+        })
+    except Exception as e:
+        raise HTTPException(400, str(e)) from e
+    return {"swapped": sorted(done), "url": url}
+
+
 @app.post("/api/partners/{pid}/investor-posters")
 def api_investor_posters(pid: int):
     """Build the investor-audience posters (earlier design) for a partner and save their links."""
