@@ -306,3 +306,14 @@ def swap_poster_images(url: str, new_urls: dict) -> dict:
         _api("DELETE", f"blocks/{b['id']}")
         done[kind] = True
     return done
+
+
+def page_image_urls(url: str) -> list[str]:
+    out = []
+    for b in _children(_page_id(url)):
+        if b.get("type") == "image":
+            img = b["image"]
+            src = (img.get("file") or {}).get("url") or (img.get("external") or {}).get("url") or ""
+            if src:
+                out.append(src)
+    return out

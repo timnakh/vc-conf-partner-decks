@@ -1495,7 +1495,14 @@ def _fetch_bytes(url: str) -> bytes:
 def _old_badge(p: dict, badge_from: str = ""):
     from poster import badge_from_poster
 
-    for src in (badge_from, p.get("poster_url") or "", p.get("poster_square_url") or ""):
+    sources = [badge_from, p.get("poster_url") or "", p.get("poster_square_url") or ""]
+    page = p.get("notion_page_url") or ""
+    if notionmod.is_notion_url(page):
+        try:
+            sources += notionmod.page_image_urls(page)
+        except Exception:
+            pass
+    for src in sources:
         if not src:
             continue
         try:
