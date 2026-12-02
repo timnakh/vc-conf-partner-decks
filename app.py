@@ -1480,8 +1480,35 @@ def api_add_partner(body: PartnerIn):
 POSTER_FIELDS = {"portrait": "poster_url", "square": "poster_square_url", "banner": "poster_banner_url"}
 
 
+class PostersIn(BaseModel):
+    badge_from: str = ""
+
+
+def _fetch_bytes(url: str) -> bytes:
+    import urllib.request
+
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (vc-conf-partner-decks)"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
+
+
+def _old_badge(p: dict, badge_from: str = ""):
+    from poster import badge_from_poster
+
+    for src in (badge_from, p.get("poster_url") or "", p.get("poster_square_url") or ""):
+        if not src:
+            continue
+        try:
+            b = badge_from_poster(_fetch_bytes(src))
+        except Exception:
+            b = None
+        if b is not None:
+            return b
+    return None
+
+
 @app.post("/api/partners/{pid}/posters")
-def api_partner_posters(pid: int):
+def api_partner_posters(pid: int, body: PostersIn | None = None):
     """Re-render a media partner's main posters (current design) from stored data and save their links."""
     try:
         p = partners.get_partner(pid)
@@ -1501,9 +1528,15 @@ def api_partner_posters(pid: int):
             logo = info["png"]
     except Exception:
         logo = None
+    # Prefer the logo circle from the poster the partner already has (exactly what was approved).
+    badge_img = _old_badge(p, (body.badge_from if body else "") or "")
+    if badge_img is not None:
+        logo = None
+    elif logo is None:
+        raise HTTPException(400, "нет лого: ни на старом постере, ни в карточке — постеры не трогаю")
     try:
         filled = fill_poster(p["company"], logo=logo, url=p.get("reg_url") or "", promo=p.get("code") or "",
-                             logo_scale=p.get("logo_scale") or 0.7)
+                             logo_scale=p.get("logo_scale") or 0.7, badge_img=badge_img)
     except Exception as e:
         raise HTTPException(400, str(e)) from e
     names = {
@@ -1515,7 +1548,7 @@ def api_partner_posters(pid: int):
     for kind, (field, fname) in names.items():
         saved[field] = store.put_file(store.object_key(fname, "poster-mp"), filled[kind], fname, "image/png")
     out = partners.save_partner(pid, **saved)
-    out["logo_found"] = logo is not None
+    out["logo_found"] = "old poster" if badge_img is not None else "card"
     return out
 
 
@@ -1561,7 +1594,8 @@ def api_investor_posters(pid: int):
     except Exception:
         logo = None
     try:
-        files = fill_investor_posters(p["company"], logo, p.get("reg_url") or "", p.get("logo_scale") or 0.7)
+        files = fill_investor_posters(p["company"], logo, p.get("reg_url") or "", p.get("logo_scale") or 0.7,
+                                      None if logo is not None else _old_badge(p))
     except Exception as e:
         raise HTTPException(400, str(e)) from e
     names = {

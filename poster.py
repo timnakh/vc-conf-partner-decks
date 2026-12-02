@@ -278,7 +278,7 @@ def _relabel_pill(im: Image.Image, kind: str, label: str) -> None:
     draw.text((tx0 - bb[0], ty0 - bb[1]), label, font=font, fill=pill["ink"])
 
 
-def _fill_kind(kind: str, name: str, shown_url: str, logo, logo_scale: float = DEFAULT_LOGO_SCALE, badge: str = "", code: str = "", variant: str = "") -> Image.Image:
+def _fill_kind(kind: str, name: str, shown_url: str, logo, logo_scale: float = DEFAULT_LOGO_SCALE, badge: str = "", code: str = "", variant: str = "", badge_img: Image.Image | None = None) -> Image.Image:
     spec = _spec(variant)[kind]
     im = _base(kind, variant).copy()
     if badge:
@@ -289,7 +289,13 @@ def _fill_kind(kind: str, name: str, shown_url: str, logo, logo_scale: float = D
 
     logo_s = spec["logo"]
     lx, ly, lw = int(logo_s["x"]), int(logo_s["y"]), int(logo_s["w"])
-    if logo is not None:
+    if badge_img is not None:
+        b = badge_img.convert("RGBA").resize((lw, lw), Image.Resampling.LANCZOS)
+        _r, _g, _b2, a = b.split()
+        b.putalpha(ImageChops.multiply(a, _circle_mask(lw)))
+        im.paste(b, (lx, ly), b)
+        draw = ImageDraw.Draw(im)
+    elif logo is not None:
         if hasattr(logo, "seek"):
             logo.seek(0)
         src = Image.open(logo)
@@ -355,6 +361,7 @@ def fill_poster(
     logo_scale: float = DEFAULT_LOGO_SCALE,
     badge: str = "",
     title: str = "",
+    badge_img: Image.Image | None = None,
 ) -> dict:
     name = display_name(company) or (company or "").strip()
     if not name:
@@ -364,13 +371,13 @@ def fill_poster(
     shown_url = print_url(entered)
     code = (promo or "").strip().upper()
     scale = clamp_logo_scale(logo_scale)
-    portrait = _fill_kind("portrait", (title or "").strip() or name, shown_url, logo, scale, badge, code)
+    portrait = _fill_kind("portrait", (title or "").strip() or name, shown_url, logo, scale, badge, code, "", badge_img)
     if logo is not None and hasattr(logo, "seek"):
         logo.seek(0)
-    square = _fill_kind("square", (title or "").strip() or name, shown_url, logo, scale, badge, code)
+    square = _fill_kind("square", (title or "").strip() or name, shown_url, logo, scale, badge, code, "", badge_img)
     if logo is not None and hasattr(logo, "seek"):
         logo.seek(0)
-    banner = _fill_kind("banner", (title or "").strip() or name, shown_url, logo, scale, badge, code)
+    banner = _fill_kind("banner", (title or "").strip() or name, shown_url, logo, scale, badge, code, "", badge_img)
     meta = {
         "company": name,
         "url": final_url,
@@ -521,7 +528,24 @@ def fill_posters_from_csv(
     return failed, previews, fieldnames, rows
 
 
-def fill_investor_posters(company: str, logo=None, url: str = "", logo_scale: float = DEFAULT_LOGO_SCALE) -> dict:
+def badge_from_poster(data: bytes) -> Image.Image | None:
+    """Cut the partner's logo circle out of an existing poster (old or new design, same spot).
+    Returns None when the circle is empty (plain white)."""
+    im = Image.open(io.BytesIO(data)).convert("RGB")
+    boxes = {(1080, 1350): (62, 256, 160), (1080, 1080): (61, 231, 130)}
+    spec = boxes.get(im.size)
+    if not spec:
+        return None
+    x, y, w = spec
+    crop = im.crop((x, y, x + w, y + w))
+    inner = crop.crop((int(w * 0.2), int(w * 0.2), int(w * 0.8), int(w * 0.8)))
+    lo = min(min(c) for c in inner.getdata())
+    if lo > 235:
+        return None
+    return crop
+
+
+def fill_investor_posters(company: str, logo=None, url: str = "", logo_scale: float = DEFAULT_LOGO_SCALE, badge_img=None) -> dict:
     """Investor-audience posters (earlier design: Free Day 1 livestream · 3-day pass for investors)."""
     name = display_name(company) or (company or "").strip()
     shown_url = print_url((url or DEFAULT_URL).strip() or DEFAULT_URL)
@@ -530,5 +554,5 @@ def fill_investor_posters(company: str, logo=None, url: str = "", logo_scale: fl
     for kind in ("portrait", "square", "banner"):
         if logo is not None and hasattr(logo, "seek"):
             logo.seek(0)
-        out[kind] = _png(_fill_kind(kind, name, shown_url, logo, scale, "", "", "investor"))
+        out[kind] = _png(_fill_kind(kind, name, shown_url, logo, scale, "", "", "investor", badge_img))
     return out
