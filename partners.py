@@ -398,7 +398,7 @@ def _partner_row(cur, pid: int) -> dict | None:
         "SELECT id, company, code, reg_url, notion_page_url, posting_dates_raw, "
         "first_post_date, confirmed, created_at, notes, first_name, website, logo_url, "
         "logo_scale, poster_url, poster_square_url, poster_banner_url, "
-        "is_speaker, speaker_name, speaker_role, speaker_topic FROM partner WHERE id=%s",
+        "is_speaker, speaker_name, speaker_role, speaker_topic, investor_post FROM partner WHERE id=%s",
         (pid,),
     ).fetchone()
     if not row:
@@ -426,6 +426,7 @@ def _partner_row(cur, pid: int) -> dict | None:
         "speaker_name": row[18] or "",
         "speaker_role": row[19] or "",
         "speaker_topic": row[20] or "",
+        "investor_post": bool(row[21]),
     }
 
 
@@ -1082,6 +1083,7 @@ def save_partner(pid: int, **fields) -> dict:
         "speaker_name",
         "speaker_role",
         "speaker_topic",
+        "investor_post",
     }
     sets = []
     vals = []
@@ -1090,7 +1092,7 @@ def save_partner(pid: int, **fields) -> dict:
             continue
         if k == "code":
             v = str(v).strip().upper()
-        elif k == "confirmed" or k == "is_speaker":
+        elif k in ("confirmed", "is_speaker", "investor_post"):
             v = v if isinstance(v, bool) else str(v).strip().lower() in (
                 "1", "true", "yes", "y", "on", "да",
             )

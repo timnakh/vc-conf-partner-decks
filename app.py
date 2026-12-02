@@ -227,6 +227,7 @@ class PartnerPatch(BaseModel):
     speaker_name: Optional[str] = None
     speaker_role: Optional[str] = None
     speaker_topic: Optional[str] = None
+    investor_post: Optional[bool] = None
 
 
 class RefreshCopyIn(BaseModel):

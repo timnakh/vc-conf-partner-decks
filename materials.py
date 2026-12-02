@@ -54,6 +54,7 @@ def _ctx(
     speaker_name: str = "",
     speaker_role: str = "",
     speaker_topic: str = "",
+    investor_post: bool = False,
     **_extra,
 ) -> dict:
     partner = (company or "").strip() or "partner"
@@ -91,6 +92,7 @@ def _ctx(
         "speaker_name": (speaker_name or "").strip(),
         "speaker_role": (speaker_role or "").strip(),
         "speaker_topic": (speaker_topic or "").strip(),
+        "investor_post": as_confirmed(investor_post),
     }
 
 
@@ -121,6 +123,7 @@ def kit_fields(source: dict) -> dict:
         "speaker_name": source.get("speaker_name") or "",
         "speaker_role": source.get("speaker_role") or "",
         "speaker_topic": source.get("speaker_topic") or "",
+        "investor_post": source.get("investor_post") or False,
     }
 
 
@@ -397,7 +400,38 @@ def copies(c: dict) -> list[dict]:
             "note": POSTER_NOTE,
             "banner_hint": BANNER_HINT,
         },
-    ]
+    ] + ([investor_copy(c)] if c.get("investor_post") else [])
+
+
+# Investor-only variant (Dec 2 2026), same style as Post 1: for investor lists and investor communities.
+def investor_copy(c: dict) -> dict:
+    code, link, li = c["code"], c["link"], c["code_url"]
+    who = _partner_speaker_line(c)
+    return {
+        "title": "Post for investors",
+        "when": "any date, for an investor-only list or community",
+        "kicker": "ON JAN 28, ONLINE",
+        "headline": "Meet 15 founders matched to your thesis in one day",
+        "newsletter": _blocks(
+            "Investing in 2027? Meet 15 founders matched to your thesis in one afternoon.",
+            "At Virtual VC Conf (Jan 27-29, online), active investors get a **complimentary 3-day VIP pass**. In return, they take **15 short 1:1 pitches** on Jan 28 (8 minutes each, about 2 hours) with founders matched to their sector, stage and region. You see the decks in advance and pick who you want to meet.",
+            f"It's the largest online conference for founders and investors: 8,800+ registered for the last edition, including 1,300+ investors. Speakers include {P1_SPEAKERS}.",
+            who,
+            "Day 1 has top VC panels and investor-led breakout rooms, and Day 3 is for family offices and LPs.",
+            f"The pass is for investors with 2+ investments in the last 12 months. Apply here:\n{link}",
+            f"Founders in your network get 10% off any pass with code **{code}**.",
+        ),
+        "linkedin": _li(
+            c,
+            "Investing in 2027? Meet 15 founders matched to your thesis in one afternoon.\n\n"
+            "At Virtual VC Conf (Jan 27-29, online), active investors get a complimentary 3-day VIP pass. In return, they take 15 short 1:1 pitches on Jan 28 (8 minutes each, about 2 hours) with founders matched to their sector, stage and region. You see the decks in advance and pick who you want to meet.\n\n"
+            "It's the largest online conference for founders and investors: 8,800+ registered for the last edition, including 1,300+ investors.\n\n"
+            f"For investors with 2+ investments in the last 12 months. Apply: {li}\n\n"
+            f"Founders: code {code} gives 10% off any pass.",
+        ),
+        "note": POSTER_NOTE,
+        "banner_hint": BANNER_HINT,
+    }
 
 
 def markdown(
