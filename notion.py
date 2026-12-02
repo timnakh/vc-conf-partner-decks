@@ -138,6 +138,7 @@ def create_mp_page(
     speaker_name: str = "",
     speaker_role: str = "",
     speaker_topic: str = "",
+    **extra,
 ) -> str:
     if not configured():
         raise RuntimeError(MISSING)
@@ -165,6 +166,7 @@ def create_mp_page(
             speaker_name=speaker_name,
             speaker_role=speaker_role,
             speaker_topic=speaker_topic,
+            **extra,
         ),
     }
     # No cover image on kit pages (Tim: never add one).
@@ -205,6 +207,10 @@ def create_mp_page(
     url = body.get("url") or ""
     if not url:
         raise RuntimeError("Notion не вернул url страницы")
+    try:
+        link_nav(body.get("id") or _page_id(url))
+    except Exception:
+        pass
     return url
 
 
@@ -234,4 +240,31 @@ def replace_mp_page(url: str, **kwargs) -> str:
         chunk = kids[i:i + 100]
         if chunk:
             _api("PATCH", f"blocks/{page_id}/children", {"children": chunk})
+    try:
+        link_nav(page_id)
+    except Exception:
+        pass
     return url
+
+
+def link_nav(page_id: str) -> None:
+    """Point the big jump links at the top of an investor+founder page to their H1 sections."""
+    from materials import NAV_FOUNDERS, NAV_INVESTORS, SEC_FOUNDERS, SEC_INVESTORS
+
+    blocks = _children(page_id)
+    heads = {}
+    navs = {}
+    for b in blocks:
+        t = b.get("type")
+        txt = _block_text(b)
+        if t == "heading_1" and txt in (SEC_FOUNDERS, SEC_INVESTORS):
+            heads[txt] = b["id"]
+        if t == "heading_2" and txt in (NAV_FOUNDERS, NAV_INVESTORS):
+            navs[txt] = b["id"]
+    pid = page_id.replace("-", "")
+    for nav, sec in ((NAV_FOUNDERS, SEC_FOUNDERS), (NAV_INVESTORS, SEC_INVESTORS)):
+        if nav in navs and sec in heads:
+            href = f"https://www.notion.so/{pid}#{heads[sec].replace('-', '')}"
+            _api("PATCH", f"blocks/{navs[nav]}", {"heading_2": {"rich_text": [
+                {"type": "text", "text": {"content": nav, "link": {"url": href}}}
+            ]}})

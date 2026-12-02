@@ -398,7 +398,7 @@ def _partner_row(cur, pid: int) -> dict | None:
         "SELECT id, company, code, reg_url, notion_page_url, posting_dates_raw, "
         "first_post_date, confirmed, created_at, notes, first_name, website, logo_url, "
         "logo_scale, poster_url, poster_square_url, poster_banner_url, "
-        "is_speaker, speaker_name, speaker_role, speaker_topic, investor_post FROM partner WHERE id=%s",
+        "is_speaker, speaker_name, speaker_role, speaker_topic, investor_post, inv_poster_url, inv_poster_square_url, inv_poster_banner_url FROM partner WHERE id=%s",
         (pid,),
     ).fetchone()
     if not row:
@@ -427,6 +427,9 @@ def _partner_row(cur, pid: int) -> dict | None:
         "speaker_role": row[19] or "",
         "speaker_topic": row[20] or "",
         "investor_post": bool(row[21]),
+        "inv_poster_url": row[22] or "",
+        "inv_poster_square_url": row[23] or "",
+        "inv_poster_banner_url": row[24] or "",
     }
 
 
@@ -1084,6 +1087,9 @@ def save_partner(pid: int, **fields) -> dict:
         "speaker_role",
         "speaker_topic",
         "investor_post",
+        "inv_poster_url",
+        "inv_poster_square_url",
+        "inv_poster_banner_url",
     }
     sets = []
     vals = []

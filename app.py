@@ -228,6 +228,9 @@ class PartnerPatch(BaseModel):
     speaker_role: Optional[str] = None
     speaker_topic: Optional[str] = None
     investor_post: Optional[bool] = None
+    inv_poster_url: Optional[str] = None
+    inv_poster_square_url: Optional[str] = None
+    inv_poster_banner_url: Optional[str] = None
 
 
 class RefreshCopyIn(BaseModel):
@@ -1475,6 +1478,81 @@ def api_add_partner(body: PartnerIn):
 
 
 POSTER_FIELDS = {"portrait": "poster_url", "square": "poster_square_url", "banner": "poster_banner_url"}
+
+
+@app.post("/api/partners/{pid}/posters")
+def api_partner_posters(pid: int):
+    """Re-render a media partner's main posters (current design) from stored data and save their links."""
+    try:
+        p = partners.get_partner(pid)
+    except Exception as e:
+        raise HTTPException(404, str(e)) from e
+    if p.get("is_speaker"):
+        raise HTTPException(400, "спикер-партнер: постеры спикерские, их не трогаю")
+    if not store.configured():
+        raise HTTPException(400, store.MISSING)
+    logo = None
+    try:
+        info = _decode_logo_input(
+            file_bytes=None, logo_url=p.get("logo_url") or "", website=p.get("website") or "",
+            stored_url=p.get("logo_url") or "",
+        )
+        if info:
+            logo = info["png"]
+    except Exception:
+        logo = None
+    try:
+        filled = fill_poster(p["company"], logo=logo, url=p.get("reg_url") or "", promo=p.get("code") or "",
+                             logo_scale=p.get("logo_scale") or 0.7)
+    except Exception as e:
+        raise HTTPException(400, str(e)) from e
+    names = {
+        "portrait": ("poster_url", f"VC Conf poster — {p['company']}.png"),
+        "square": ("poster_square_url", f"VC Conf poster — {p['company']} (LinkedIn).png"),
+        "banner": ("poster_banner_url", f"VC Conf banner — {p['company']}.png"),
+    }
+    saved = {}
+    for kind, (field, fname) in names.items():
+        saved[field] = store.put_file(store.object_key(fname, "poster-mp"), filled[kind], fname, "image/png")
+    out = partners.save_partner(pid, **saved)
+    out["logo_found"] = logo is not None
+    return out
+
+
+@app.post("/api/partners/{pid}/investor-posters")
+def api_investor_posters(pid: int):
+    """Build the investor-audience posters (earlier design) for a partner and save their links."""
+    from poster import fill_investor_posters
+
+    try:
+        p = partners.get_partner(pid)
+    except Exception as e:
+        raise HTTPException(404, str(e)) from e
+    if not store.configured():
+        raise HTTPException(400, store.MISSING)
+    logo = None
+    try:
+        info = _decode_logo_input(
+            file_bytes=None, logo_url=p.get("logo_url") or "", website=p.get("website") or "",
+            stored_url=p.get("logo_url") or "",
+        )
+        if info:
+            logo = info["png"]
+    except Exception:
+        logo = None
+    try:
+        files = fill_investor_posters(p["company"], logo, p.get("reg_url") or "", p.get("logo_scale") or 0.7)
+    except Exception as e:
+        raise HTTPException(400, str(e)) from e
+    names = {
+        "portrait": ("inv_poster_url", f"VC Conf investor poster — {p['company']}.png"),
+        "square": ("inv_poster_square_url", f"VC Conf investor poster — {p['company']} (LinkedIn).png"),
+        "banner": ("inv_poster_banner_url", f"VC Conf investor banner — {p['company']}.png"),
+    }
+    saved = {}
+    for kind, (field, fname) in names.items():
+        saved[field] = store.put_file(store.object_key(fname, "poster-mp"), files[kind], fname, "image/png")
+    return partners.save_partner(pid, **saved)
 
 
 @app.get("/api/partners/{pid}/poster/{kind}")

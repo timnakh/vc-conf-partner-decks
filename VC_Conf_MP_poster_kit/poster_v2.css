@@ -1,0 +1,26 @@
+@import url("poster.css");
+.badge { display:flex; align-items:center; justify-content:center; background:var(--grad); border-radius:999px; color:#fff; font-weight:800; letter-spacing:0.02em; white-space:nowrap; line-height:1; }
+.title { font-weight:800; letter-spacing:-0.045em; line-height:1; white-space:nowrap; }
+.big12 { font-weight:800; letter-spacing:-0.07em; line-height:0.8; white-space:nowrap; }
+.hero { font-weight:800; letter-spacing:-0.045em; line-height:1; white-space:nowrap; }
+.refund { font-weight:800; letter-spacing:-0.03em; line-height:1; white-space:nowrap; }
+.muted { color:var(--muted); font-weight:600; letter-spacing:-0.015em; }
+.box { position:absolute; background:#fff; border:2px solid var(--line); border-radius:22px; }
+.freepill { display:inline-flex; align-items:center; background:var(--grad); color:#fff; border-radius:999px; font-weight:800; letter-spacing:-0.01em; line-height:1; white-space:nowrap; }
+.spk { font-weight:700; letter-spacing:-0.02em; line-height:1.35; }
+.spk span { color:var(--muted); font-weight:600; }
+.btn { display:flex; align-items:center; justify-content:center; background:var(--grad); color:#fff; border-radius:14px; font-weight:800; letter-spacing:-0.01em; }
+.cards { position:absolute; display:grid; grid-template-columns:repeat(5,1fr); }
+.scard { background:#fff; border:2px solid var(--line); border-radius:20px; position:relative; text-align:center; }
+.scard .ph { border-radius:50%; background:var(--grad); margin:0 auto; position:relative; }
+.scard .ph img { position:absolute; border-radius:50%; object-fit:cover; }
+.scard .nm { font-weight:800; letter-spacing:-0.02em; line-height:1; white-space:nowrap; }
+.scard .lg { display:flex; align-items:center; justify-content:center; }
+.scard .lg img { max-width:80%; object-fit:contain; }
+.scard .pf { font-weight:700; color:var(--blue); letter-spacing:-0.01em; line-height:1.2; }
+.srow { position:absolute; background:#fff; border:2px solid var(--line); border-radius:20px; display:flex; align-items:center; }
+.srow .ph { border-radius:50%; background:var(--grad); position:relative; flex:none; }
+.srow .ph img { position:absolute; border-radius:50%; object-fit:cover; }
+.srow .nm { font-weight:800; letter-spacing:-0.02em; line-height:1; }
+.slabel { font-weight:800; letter-spacing:0.1em; color:var(--ink); line-height:1; white-space:nowrap; }
+.smore { font-weight:600; color:var(--muted); letter-spacing:-0.01em; line-height:1; white-space:nowrap; }

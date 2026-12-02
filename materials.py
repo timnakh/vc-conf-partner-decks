@@ -55,6 +55,9 @@ def _ctx(
     speaker_role: str = "",
     speaker_topic: str = "",
     investor_post: bool = False,
+    inv_poster_url: str = "",
+    inv_poster_square_url: str = "",
+    inv_poster_banner_url: str = "",
     **_extra,
 ) -> dict:
     partner = (company or "").strip() or "partner"
@@ -93,6 +96,9 @@ def _ctx(
         "speaker_role": (speaker_role or "").strip(),
         "speaker_topic": (speaker_topic or "").strip(),
         "investor_post": as_confirmed(investor_post),
+        "inv_poster_url": inv_poster_url or "",
+        "inv_poster_square_url": inv_poster_square_url or "",
+        "inv_poster_banner_url": inv_poster_banner_url or "",
     }
 
 
@@ -124,6 +130,9 @@ def kit_fields(source: dict) -> dict:
         "speaker_role": source.get("speaker_role") or "",
         "speaker_topic": source.get("speaker_topic") or "",
         "investor_post": source.get("investor_post") or False,
+        "inv_poster_url": source.get("inv_poster_url") or "",
+        "inv_poster_square_url": source.get("inv_poster_square_url") or "",
+        "inv_poster_banner_url": source.get("inv_poster_banner_url") or "",
     }
 
 
@@ -403,11 +412,18 @@ def copies(c: dict) -> list[dict]:
     ] + ([investor_copy(c)] if c.get("investor_post") else [])
 
 
+NAV_FOUNDERS = "→ For founders: posts and posters"
+NAV_INVESTORS = "→ For investors: post and posters"
+SEC_FOUNDERS = "For founders"
+SEC_INVESTORS = "For investors"
+
+
 # Investor-only variant (Dec 2 2026), same style as Post 1: for investor lists and investor communities.
 def investor_copy(c: dict) -> dict:
     code, link, li = c["code"], c["link"], c["code_url"]
     who = _partner_speaker_line(c)
     return {
+        "investor": True,
         "title": "Post for investors",
         "when": "any date, for an investor-only list or community",
         "kicker": "ON JAN 28, ONLINE",
@@ -684,6 +700,9 @@ def notion_children(
     def para(*bits: dict) -> dict:
         return {"object": "block", "type": "paragraph", "paragraph": {"rich_text": list(bits)}}
 
+    def h1(text: str) -> dict:
+        return {"object": "block", "type": "heading_1", "heading_1": {"rich_text": [rt(text)]}}
+
     def h2(text: str) -> dict:
         return {"object": "block", "type": "heading_2", "heading_2": {"rich_text": [rt(text)]}}
 
@@ -763,6 +782,12 @@ def notion_children(
     ]
     if c["dates"]:
         kids.append(para(rt("Planned posting dates: ", bold=True), rt(c["dates"])))
+    inv = bool(c.get("investor_post"))
+    if inv:
+        # Big jump links; notion.link_nav() points them at the two H1 sections after upload.
+        kids = [h2(NAV_FOUNDERS), h2(NAV_INVESTORS), divider()] + kids
+        kids.append(divider())
+        kids.append(h1(SEC_FOUNDERS))
     kids += [
         para(rt("Below is ready-to-use copy for each date, with a newsletter and a LinkedIn version. Use the post that matches your date:")),
         *[bullet(f"{a} → {b}") for a, b in c["guide"]],
@@ -778,6 +803,12 @@ def notion_children(
     kids.append(para(rt("Click an image → ⋯ → Download")))
     kids.append(divider())
     for item in copies(c):
+        if item.get("investor"):
+            kids.append(h1(SEC_INVESTORS))
+            kids.append(para(rt("Copy and visuals for an investor-only list or community. The visuals: the banner for newsletters (link the whole image to your link), the square poster for LinkedIn, the vertical poster for anything else.")))
+            for key in ("inv_poster_banner_url", "inv_poster_square_url", "inv_poster_url"):
+                if c.get(key):
+                    kids.append(image(c[key]))
         kids.append(h2(item["title"]))
         kids.append(para(rt("When: ", italic=True), rt(item["when"])))
         kids.append(h3("Newsletter"))

@@ -38,20 +38,29 @@ _FONTS: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
 _DUMMY = ImageDraw.Draw(Image.new("RGB", (1, 1)))
 
 
-def _spec() -> dict:
-    global _SPEC
+_SPEC_INV: dict | None = None
+
+
+def _spec(variant: str = "") -> dict:
+    """Poster layout. variant "investor" = the earlier investor-leaning design (Free Day 1 · 3-day pass for investors)."""
+    global _SPEC, _SPEC_INV
+    if variant == "investor":
+        if _SPEC_INV is None:
+            _SPEC_INV = json.loads((POSTER_DIR / "spec_investor.json").read_text())
+        return _SPEC_INV
     if _SPEC is None:
         _SPEC = json.loads(SPEC_PATH.read_text())
     return _SPEC
 
 
-def _base(kind: str) -> Image.Image:
-    cached = _BASE.get(kind)
+def _base(kind: str, variant: str = "") -> Image.Image:
+    key = f"{variant}:{kind}"
+    cached = _BASE.get(key)
     if cached is not None:
         return cached
-    path = POSTER_DIR / _spec()[kind]["file"]
+    path = POSTER_DIR / _spec(variant)[kind]["file"]
     im = Image.open(path).convert("RGB")
-    _BASE[kind] = im
+    _BASE[key] = im
     return im
 
 
@@ -269,9 +278,9 @@ def _relabel_pill(im: Image.Image, kind: str, label: str) -> None:
     draw.text((tx0 - bb[0], ty0 - bb[1]), label, font=font, fill=pill["ink"])
 
 
-def _fill_kind(kind: str, name: str, shown_url: str, logo, logo_scale: float = DEFAULT_LOGO_SCALE, badge: str = "") -> Image.Image:
-    spec = _spec()[kind]
-    im = _base(kind).copy()
+def _fill_kind(kind: str, name: str, shown_url: str, logo, logo_scale: float = DEFAULT_LOGO_SCALE, badge: str = "", code: str = "", variant: str = "") -> Image.Image:
+    spec = _spec(variant)[kind]
+    im = _base(kind, variant).copy()
     if badge:
         if im.mode != "RGBA":
             im = im.convert("RGBA")
@@ -316,12 +325,16 @@ def _fill_kind(kind: str, name: str, shown_url: str, logo, logo_scale: float = D
         rgb = im.convert("RGB")
         _draw_gradient_tracked(rgb, (float(foot["x"]), y), shown_url, font, tracking)
         return rgb
-    cx0, cy0, cx1, cy1 = foot["cover"]
-    sample_y = max(0, int(cy0) - 6)
-    cover = im.getpixel((min(im.width - 1, int(cx0) + 8), sample_y))
-    draw.rectangle([cx0, cy0, cx1, cy1], fill=cover)
+    if foot.get("cover"):
+        cx0, cy0, cx1, cy1 = foot["cover"]
+        sample_y = max(0, int(cy0) - 6)
+        cover = im.getpixel((min(im.width - 1, int(cx0) + 8), sample_y))
+        draw.rectangle([cx0, cy0, cx1, cy1], fill=cover)
     rgb = im.convert("RGB")
-    prefix = "Register free: "
+    if variant == "investor":
+        prefix = "Register free: "
+    else:
+        prefix = f"Code {code}: 10% off · " if code else "Register: "
     full_w = _tracked_width(prefix + shown_url, font, tracking)
     x = (im.width - full_w) / 2
     draw = ImageDraw.Draw(rgb)
@@ -351,13 +364,13 @@ def fill_poster(
     shown_url = print_url(entered)
     code = (promo or "").strip().upper()
     scale = clamp_logo_scale(logo_scale)
-    portrait = _fill_kind("portrait", (title or "").strip() or name, shown_url, logo, scale, badge)
+    portrait = _fill_kind("portrait", (title or "").strip() or name, shown_url, logo, scale, badge, code)
     if logo is not None and hasattr(logo, "seek"):
         logo.seek(0)
-    square = _fill_kind("square", (title or "").strip() or name, shown_url, logo, scale, badge)
+    square = _fill_kind("square", (title or "").strip() or name, shown_url, logo, scale, badge, code)
     if logo is not None and hasattr(logo, "seek"):
         logo.seek(0)
-    banner = _fill_kind("banner", (title or "").strip() or name, shown_url, logo, scale, badge)
+    banner = _fill_kind("banner", (title or "").strip() or name, shown_url, logo, scale, badge, code)
     meta = {
         "company": name,
         "url": final_url,
@@ -506,3 +519,16 @@ def fill_posters_from_csv(
     if on_progress:
         on_progress(total, total, "готово")
     return failed, previews, fieldnames, rows
+
+
+def fill_investor_posters(company: str, logo=None, url: str = "", logo_scale: float = DEFAULT_LOGO_SCALE) -> dict:
+    """Investor-audience posters (earlier design: Free Day 1 livestream · 3-day pass for investors)."""
+    name = display_name(company) or (company or "").strip()
+    shown_url = print_url((url or DEFAULT_URL).strip() or DEFAULT_URL)
+    scale = clamp_logo_scale(logo_scale)
+    out = {}
+    for kind in ("portrait", "square", "banner"):
+        if logo is not None and hasattr(logo, "seek"):
+            logo.seek(0)
+        out[kind] = _png(_fill_kind(kind, name, shown_url, logo, scale, "", "", "investor"))
+    return out
