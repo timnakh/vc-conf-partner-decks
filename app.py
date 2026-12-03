@@ -1358,6 +1358,15 @@ def calendar_stats():
         cur.setdefault("totals", {})["published"] = sum(by_ref.values())
     except Exception:
         pass
+    # partners with publications first, then by results
+    def _n(v):
+        try:
+            return float(v or 0)
+        except (TypeError, ValueError):
+            return 0.0
+    cur["rows"] = sorted(cur.get("rows", []), key=lambda r: (
+        _n(r.get("published")) > 0, _n(r.get("sales")), _n(r.get("regs")), _n(r.get("visits")), _n(r.get("published"))),
+        reverse=True)
     # live: MP counts from the CRM
     import crm_live
     counts = crm_live.mp_counts()
