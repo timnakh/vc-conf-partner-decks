@@ -953,6 +953,8 @@ async def poster_fill(
             logo_scale=logo_scale,
             badge=(f"Speaker · {person}" if speaker_mode else ("Speaker" if materials.as_confirmed(is_speaker) else "")),
             title=(speaker_name or "").strip() if speaker_mode else "",
+            # Speaker-partners keep the speaker design (earlier template, like PSL / Funded Now What?!).
+            variant=("investor" if speaker_mode else ""),
         )
         _busy_progress(1, 1)
     except Exception as e:

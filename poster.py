@@ -362,6 +362,7 @@ def fill_poster(
     badge: str = "",
     title: str = "",
     badge_img: Image.Image | None = None,
+    variant: str = "",
 ) -> dict:
     name = display_name(company) or (company or "").strip()
     if not name:
@@ -371,13 +372,13 @@ def fill_poster(
     shown_url = print_url(entered)
     code = (promo or "").strip().upper()
     scale = clamp_logo_scale(logo_scale)
-    portrait = _fill_kind("portrait", (title or "").strip() or name, shown_url, logo, scale, badge, code, "", badge_img)
+    portrait = _fill_kind("portrait", (title or "").strip() or name, shown_url, logo, scale, badge, code, variant, badge_img)
     if logo is not None and hasattr(logo, "seek"):
         logo.seek(0)
-    square = _fill_kind("square", (title or "").strip() or name, shown_url, logo, scale, badge, code, "", badge_img)
+    square = _fill_kind("square", (title or "").strip() or name, shown_url, logo, scale, badge, code, variant, badge_img)
     if logo is not None and hasattr(logo, "seek"):
         logo.seek(0)
-    banner = _fill_kind("banner", (title or "").strip() or name, shown_url, logo, scale, badge, code, "", badge_img)
+    banner = _fill_kind("banner", (title or "").strip() or name, shown_url, logo, scale, badge, code, variant, badge_img)
     meta = {
         "company": name,
         "url": final_url,
