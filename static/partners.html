@@ -37,6 +37,7 @@
     .prog i { flex: 1; min-width: 6px; border-radius: 3px; background: #ead9b3; }
     .prog i.ok { background: #16a34a; }
     .prog i.miss { background: #dc2626; }
+    .prog i.drop { background: #cbd5e1; }
     .prog-n { font-size: 13px; font-weight: 600; white-space: nowrap; }
     .prog-n .left { color: #c2410c; }
     .prog-n .done { color: #166534; }
@@ -81,9 +82,9 @@
     ticks = ticks || [];
     if (!ticks.length) return '<span class="hint">нет выходов</span>';
     const done = ticks.filter((s) => s === "published").length;
-    const left = ticks.length - done;
+    const left = ticks.length - done - ticks.filter((s) => s === "dropped").length;
     const cells = ticks.map((s) => {
-      const cls = s === "published" ? "ok" : s === "missed" ? "miss" : "";
+      const cls = s === "published" ? "ok" : s === "missed" ? "miss" : s === "dropped" ? "drop" : "";
       return `<i class="${cls}" title="${s}"></i>`;
     }).join("");
     const label = left === 0

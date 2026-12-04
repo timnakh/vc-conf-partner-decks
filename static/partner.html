@@ -43,6 +43,7 @@
     .prog i { flex: 1; min-width: 6px; border-radius: 3px; background: #ead9b3; }
     .prog i.ok { background: #16a34a; }
     .prog i.miss { background: #dc2626; }
+    .prog i.drop { background: #cbd5e1; }
     .prog-n { font-size: 13px; font-weight: 600; white-space: nowrap; }
     .prog-n .left { color: #c2410c; }
     .prog-n .done { color: #166534; }
@@ -111,9 +112,9 @@
     ticks = ticks || [];
     if (!ticks.length) return '<span class="hint">нет выходов</span>';
     const done = ticks.filter((s) => s === "published").length;
-    const left = ticks.length - done;
+    const left = ticks.length - done - ticks.filter((s) => s === "dropped").length;
     const cells = ticks.map((s) => {
-      const cls = s === "published" ? "ok" : s === "missed" ? "miss" : "";
+      const cls = s === "published" ? "ok" : s === "missed" ? "miss" : s === "dropped" ? "drop" : "";
       return `<i class="${cls}" title="${s}"></i>`;
     }).join("");
     const label = left === 0
@@ -163,7 +164,7 @@
       f[name].value = p[name] || "";
     }
     document.getElementById("is-speaker").checked = !!p.is_speaker;
-    const stLabel = { planned:"запланирован", reminded:"напомнили", published:"вышел", missed:"пропущен", rescheduled:"перенос" };
+    const stLabel = { planned:"запланирован", reminded:"напомнили", published:"вышел", missed:"пропущен", rescheduled:"перенос", dropped:"не ждём" };
     const top = flash && flash.id === "pubs" ? `<p class="${flash.kind === "err" ? "err" : "ok"}">${esc(flash.text)}</p>` : "";
     document.getElementById("pubs").innerHTML = top + ((p.publications || []).map(pub => `
       <div class="card-pub${flash && String(flash.id) === String(pub.id) && flash.kind !== "err" ? " flash" : ""}" data-id="${pub.id}" style="border:1px solid #f1e4c8;border-radius:12px;padding:10px;margin:8px 0;">
@@ -176,7 +177,7 @@
             ${[1,2,3,4].map(n => `<option value="${n}" ${pub.post_number===n?"selected":""}>Post ${n}</option>`).join("")}
           </select>
           <select data-f="status">
-            ${["planned","reminded","published","missed","rescheduled"].map(s => `<option value="${s}" ${pub.status===s?"selected":""}>${stLabel[s]}</option>`).join("")}
+            ${["planned","reminded","published","missed","rescheduled","dropped"].map(s => `<option value="${s}" ${pub.status===s?"selected":""}>${stLabel[s]}</option>`).join("")}
           </select>
         </div>
         <div class="row">

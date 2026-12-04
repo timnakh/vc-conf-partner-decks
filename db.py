@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS publication (
   channel TEXT NOT NULL CHECK (channel IN ('newsletter', 'linkedin', 'other')),
   post_number INTEGER NOT NULL CHECK (post_number BETWEEN 1 AND 4),
   status TEXT NOT NULL DEFAULT 'planned'
-    CHECK (status IN ('planned', 'reminded', 'published', 'missed', 'rescheduled')),
+    CHECK (status IN ('planned', 'reminded', 'published', 'missed', 'rescheduled', 'dropped')),
   needs_check BOOLEAN NOT NULL DEFAULT FALSE,
   url TEXT NOT NULL DEFAULT '',
   notes TEXT NOT NULL DEFAULT '',
@@ -58,6 +58,9 @@ ALTER TABLE partner ADD COLUMN IF NOT EXISTS inv_poster_square_url TEXT NOT NULL
 ALTER TABLE partner ADD COLUMN IF NOT EXISTS inv_poster_banner_url TEXT NOT NULL DEFAULT '';
 ALTER TABLE publication ADD COLUMN IF NOT EXISTS file_url TEXT NOT NULL DEFAULT '';
 ALTER TABLE publication ADD COLUMN IF NOT EXISTS file_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE publication DROP CONSTRAINT IF EXISTS publication_status_check;
+ALTER TABLE publication ADD CONSTRAINT publication_status_check
+  CHECK (status IN ('planned', 'reminded', 'published', 'missed', 'rescheduled', 'dropped'));
 
 CREATE TABLE IF NOT EXISTS publication_change (
   id SERIAL PRIMARY KEY,

@@ -625,7 +625,7 @@ def mark_missed(today: date | None = None) -> int:
         cur = conn.cursor()
         cur.execute(
             "UPDATE publication SET status='missed', updated_at=NOW() "
-            "WHERE date <= %s AND status NOT IN ('published', 'missed')",
+            "WHERE date <= %s AND status NOT IN ('published', 'missed', 'dropped')",
             (cutoff,),
         )
         n = cur.rowcount
@@ -791,9 +791,9 @@ def calendar_bundle() -> dict:
         st = r[4]
         if d == today:
             buckets["today"].append(ev)
-        if today < d <= today + timedelta(days=3) and st not in ("published", "missed"):
+        if today < d <= today + timedelta(days=3) and st not in ("published", "missed", "dropped"):
             buckets["remind"].append(ev)
-        if d < today and st != "published":
+        if d < today and st not in ("published", "dropped"):
             buckets["overdue"].append(ev)
         if st == "published" and not has_proof(r[6], r[16]):
             buckets["no_url"].append(ev)
@@ -815,7 +815,8 @@ def calendar_bundle() -> dict:
         "progress": {
             "done": sum(1 for e in conf_ev if e["status"] == "published"),
             "total": len(conf_ev),
-            "left": sum(1 for e in conf_ev if e["status"] != "published"),
+            "left": sum(1 for e in conf_ev if e["status"] not in ("published", "dropped")),
+            "dropped": sum(1 for e in conf_ev if e["status"] == "dropped"),
         },
         "timeline": sorted(
             by_partner.values(),
@@ -1051,7 +1052,7 @@ def list_partners(q: str = "") -> list[dict]:
             row["pub_count"] = len(seq)
             row["done"] = done
             row["missed"] = missed
-            row["left"] = max(0, len(seq) - done)
+            row["left"] = max(0, len(seq) - done - sum(1 for s in seq if s == "dropped"))
             row["ticks"] = seq
             miss = []
             if not row.get("logo_url"):

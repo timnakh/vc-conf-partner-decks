@@ -41,6 +41,17 @@
     .fc-event { cursor:pointer; border-width:2px; }
     .fc-event.draft { opacity:.8; border-style:dashed !important; border-color:#eab308 !important; }
     .fc-event.warn { box-shadow: inset 0 0 0 1px #dc2626; }
+    .fc-event.st-plan, .chip.st-plan { background:#dbeafe !important; color:#1e3a8a !important; }
+    .fc-event.st-pub, .chip.st-pub { background:#dcfce7 !important; color:#166534 !important; }
+    .fc-event.st-late, .chip.st-late { background:#dc2626 !important; color:#fff !important; }
+    .fc-event.st-drop, .chip.st-drop { background:#e5e7eb !important; color:#6b7280 !important; }
+    .fc-event.st-plan .fc-event-title, .fc-event.st-pub .fc-event-title, .fc-event.st-drop .fc-event-title { color:inherit; }
+    .fc-event.st-late .fc-event-title { color:#fff; font-weight:600; }
+    .fc-h-event .fc-event-main { color:inherit; }
+    .fc-event { border-left-width:5px !important; }
+    .chip { border-left:4px solid transparent; }
+    .st-legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin:8px 0 0; }
+    .st-legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; background:var(--c); }
     .fc .fc-button { text-transform: none; }
     .dot { display:inline-block; width:10px; height:10px; border-radius:99px; margin-right:4px; }
     .tl { overflow-x:auto; }
@@ -68,6 +79,7 @@
     .prog i { flex: 1; min-width: 6px; border-radius: 3px; background: #ead9b3; }
     .prog i.ok { background: #16a34a; }
     .prog i.miss { background: #dc2626; }
+    .prog i.drop { background: #cbd5e1; }
     .prog-n { font-size: 13px; font-weight: 600; white-space: nowrap; }
     .prog-n .left { color: #c2410c; }
     .prog-n .done { color: #166534; }
@@ -106,7 +118,7 @@
     <select id="f-status">
       <option value="">все статусы</option>
       <option>planned</option><option>reminded</option><option>published</option>
-      <option>missed</option><option>rescheduled</option>
+      <option>missed</option><option>rescheduled</option><option value="dropped">dropped (не ждём)</option>
     </select>
     <select id="f-channel">
       <option value="">все каналы</option>
@@ -118,7 +130,7 @@
   <div class="layout">
     <div class="panel" id="today"></div>
     <div>
-      <section id="cal-wrap"><div id="cal"></div></section>
+      <section id="cal-wrap"><div id="cal"></div><div class="st-legend"><span style="--c:#dbeafe">впереди</span><span style="--c:#dcfce7">✓ вышло</span><span style="--c:#dc2626">! просрочено, ждём</span><span style="--c:#e5e7eb">не ждём (история)</span><span>цветная полоска слева — партнёр</span></div></section>
       <section class="tl" id="tl" style="display:none;margin-top:12px"></section>
       <section style="margin-top:12px">
         <h2>+ выход</h2>
@@ -141,9 +153,10 @@ function ticksBar(ticks) {
   ticks = ticks || [];
   if (!ticks.length) return '<span class="hint">нет выходов</span>';
   const done = ticks.filter((s) => s === "published").length;
-  const left = ticks.length - done;
+  const dropped = ticks.filter((s) => s === "dropped").length;
+  const left = ticks.length - done - dropped;
   const cells = ticks.map((s) => {
-    const cls = s === "published" ? "ok" : s === "missed" ? "miss" : "";
+    const cls = s === "published" ? "ok" : s === "missed" ? "miss" : s === "dropped" ? "drop" : "";
     return `<i class="${cls}" title="${s}"></i>`;
   }).join("");
   const label = left === 0
@@ -180,14 +193,21 @@ function esc(v) {
 }
 function chShort(ch) { return CH[ch] || "X"; }
 function todayIso() { return DATA.today || new Date().toISOString().slice(0,10); }
-function statusMark(group) {
+// Состояние выхода (группа = партнёр + дата):
+// pub — вышло (светло-зелёный, ✓); late — просрочено, ждём / пингнули (красный, !);
+// drop — просрочено, уже не ждём (серый, остаётся для истории); plan — впереди (светло-синий).
+function stateOf(group) {
   const today = todayIso();
-  const anyPub = group.some(e => e.status === "published");
-  const anyMiss = group.some(e => e.status === "missed" || (e.confirmed && e.date < today && e.status !== "published"));
-  const anyRem = group.some(e => e.status === "reminded");
-  if (anyPub) return "✓ ";
-  if (anyMiss) return "⚠ ";
-  if (anyRem) return "⏰ ";
+  if (group.some(e => e.status === "published")) return "pub";
+  if (group.every(e => e.status === "dropped")) return "drop";
+  if (group.some(e => e.status === "missed" || (e.date < today && e.status !== "dropped"))) return "late";
+  return "plan";
+}
+function statusMark(group) {
+  const st = stateOf(group);
+  if (st === "pub") return "✓ ";
+  if (st === "late") return "! ";
+  if (st === "plan" && group.some(e => e.status === "reminded")) return "⏰ ";
   return "";
 }
 function chipTitle(group) {
@@ -222,17 +242,15 @@ function filtered() {
 }
 function toFc(group) {
   const e0 = group[0];
-  const warn = group.some(e => e.status === "missed" || (e.confirmed && e.date < todayIso() && e.status !== "published"));
+  const st = stateOf(group);
   const draft = group.some(e => !e.confirmed);
-  const cls = [];
+  const cls = ["st-" + st];
   if (draft) cls.push("draft");
-  if (warn) cls.push("warn");
   return {
     id: "g:" + groupKey(e0),
     title: chipTitle(group),
     start: e0.date,
     allDay: true,
-    backgroundColor: e0.color || "hsl(210 48% 36%)",
     borderColor: draft ? "#eab308" : (e0.color || "hsl(210 48% 36%)"),
     classNames: cls,
     extendedProps: { pubs: group, partner_id: e0.partner_id, date: e0.date },
@@ -277,7 +295,7 @@ function renderTl() {
     if (!groups.length) return "<td></td>";
     return "<td>" + groups.map(g => {
       const x = g[0];
-      return `<span class="chip ${p.confirmed?"":"draft"} ${statusMark(g).includes("⚠")?"warn":""}" style="background:${p.color||"#64748b"}">${esc(chipTitle(g).replace(p.company + " · ", ""))} ${x.date.slice(8)}</span>`;
+      return `<span class="chip st-${stateOf(g)} ${p.confirmed?"":"draft"}" style="border-left-color:${p.color||"#64748b"}">${esc(chipTitle(g).replace(p.company + " · ", ""))} ${x.date.slice(8)}</span>`;
     }).join("") + "</td>";
   }).join("");
   document.getElementById("tl").innerHTML =
@@ -303,7 +321,7 @@ function fieldset(e) {
       <label>Дата</label><input class="d-date" type="date" value="${e.date}" />
       <label>Канал</label><select class="d-ch">${["newsletter","linkedin","other"].map(c=>`<option ${c===e.channel?"selected":""}>${c}</option>`).join("")}</select>
       <label>Post</label><select class="d-n">${[1,2,3,4].map(n=>`<option ${n===e.post_number?"selected":""}>${n}</option>`).join("")}</select>
-      <label>Статус</label><select class="d-st">${["planned","reminded","published","missed","rescheduled"].map(s=>`<option ${s===e.status?"selected":""}>${s}</option>`).join("")}</select>
+      <label>Статус</label><select class="d-st">${["planned","reminded","published","missed","rescheduled","dropped"].map(s=>`<option ${s===e.status?"selected":""}>${s}</option>`).join("")}</select>
       <label>Ссылка на выход</label><input class="d-url" type="url" value="${esc(e.url)}" placeholder="для LinkedIn — вставь ссылку" />
       <label>Файл выхода</label>
       <p class="hint">Для рассылки: PDF или сохранённое письмо. Файл сразу отмечает выход как вышедший.</p>
