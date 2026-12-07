@@ -278,9 +278,146 @@ def _relabel_pill(im: Image.Image, kind: str, label: str) -> None:
     draw.text((tx0 - bb[0], ty0 - bb[1]), label, font=font, fill=pill["ink"])
 
 
+
+PILL_BG = (238, 245, 254)
+CARD_BORDER = (217, 230, 247)
+
+
+def _grad_fill(size: tuple[int, int]) -> Image.Image:
+    w, h = size
+    g = Image.new("RGB", (w, 1))
+    for x in range(w):
+        t = x / max(1, w - 1)
+        g.putpixel((x, 0), tuple(round(GRAD0[i] + (GRAD1[i] - GRAD0[i]) * t) for i in range(3)))
+    return g.resize((w, h))
+
+
+def _paste_circle(im: Image.Image, img: Image.Image, x: int, y: int, d: int) -> None:
+    aa = 4
+    m = Image.new("L", (d * aa, d * aa), 0)
+    ImageDraw.Draw(m).ellipse((0, 0, d * aa - 1, d * aa - 1), fill=255)
+    m = m.resize((d, d), Image.Resampling.LANCZOS)
+    im.paste(img.convert("RGB").resize((d, d)), (x, y), m)
+
+
+def _draw_pill(im: Image.Image, cx: float | None, x0: float | None, y: float, h: int, font_px: int, dot: int, label: str) -> float:
+    """Light pill with a gradient dot and a bold label. Centered on cx, or starting at x0. Returns its right edge."""
+    font = _font("bold", font_px)
+    bb = _DUMMY.textbbox((0, 0), label, font=font)
+    tw = bb[2] - bb[0]
+    pad = round(h * 0.36)
+    gap = round(dot * 0.9)
+    w = pad + dot + gap + tw + pad
+    left = (cx - w / 2) if cx is not None else x0
+    draw = ImageDraw.Draw(im)
+    draw.rounded_rectangle((left, y, left + w, y + h), radius=h // 2, fill=PILL_BG, outline=CARD_BORDER, width=2)
+    dx = round(left + pad)
+    dy = round(y + (h - dot) / 2)
+    _paste_circle(im, _grad_fill((dot, dot)), dx, dy, dot)
+    ty = y + (h - (bb[3] - bb[1])) / 2 - bb[1]
+    draw.text((dx + dot + gap - bb[0], ty), label, font=font, fill=INK[:3])
+    return left + w
+
+
+def _fit_lines(text: str, max_px: int, min_px: int, width: int) -> tuple[ImageFont.FreeTypeFont, list[str], float]:
+    size = max_px
+    while size > min_px:
+        f = _font("extrabold", size)
+        if _tracked_width(text, f, -0.03 * size) <= width:
+            return f, [text], -0.03 * size
+        size -= 1
+    f = _font("extrabold", min_px)
+    if _tracked_width(text, f, -0.03 * min_px) <= width:
+        return f, [text], -0.03 * min_px
+    for size in range(max_px - 4, min_px - 1, -1):
+        f = _font("extrabold", size)
+        lines = _wrap_text(text, f, width)
+        if len(lines) <= 2 and all(_DUMMY.textlength(l, font=f) <= width for l in lines):
+            return f, lines, 0
+    f = _font("extrabold", min_px)
+    return f, _wrap_text(text, f, width)[:2], 0
+
+
+def _draw_name_centered(im: Image.Image, s: dict, name: str) -> None:
+    font, lines, tracking = _fit_lines(name, int(s["max"]), int(s["min"]), int(s["width"]))
+    draw = ImageDraw.Draw(im)
+    asc, desc = font.getmetrics()
+    lh = round(font.size * 1.08)
+    cap = font.getbbox("H")
+    block = lh * (len(lines) - 1) + (cap[3] - cap[1])
+    top = float(s["y"]) + (float(s["height"]) - block) / 2 - cap[1]
+    for i, line in enumerate(lines):
+        w = _tracked_width(line, font, tracking) if tracking else _DUMMY.textlength(line, font=font)
+        x = float(s["cx"]) - w / 2
+        if tracking:
+            _draw_tracked(draw, (x, top + i * lh), line, font, INK, tracking)
+        else:
+            draw.text((x, top + i * lh), line, font=font, fill=INK)
+
+
+def _draw_banner_group(im: Image.Image, g: dict, name: str, label: str, badge: Image.Image | None) -> None:
+    """Banner partner card that hugs its content: ring + logo, name, pill."""
+    from PIL import ImageFilter
+    nf = None
+    for size in range(int(g["name_max"]), int(g["name_min"]) - 1, -1):
+        nf = _font("extrabold", size)
+        if _tracked_width(name, nf, -0.03 * size) <= int(g["name_width"]):
+            break
+    ntr = -0.03 * nf.size
+    name_w = _tracked_width(name, nf, ntr)
+    pf = _font("bold", int(g["pill_font"]))
+    pb = _DUMMY.textbbox((0, 0), label, font=pf)
+    ph = int(g["pill_h"])
+    pill_w = round(ph * 0.36) * 2 + int(g["pill_dot"]) + round(int(g["pill_dot"]) * 0.9) + (pb[2] - pb[0])
+    x0, y0 = int(g["x"]), int(g["y"])
+    ring = int(g["ring"])
+    tx = x0 + 2 + int(g["pad_l"]) + ring + int(g["gap"])
+    card_w = (tx - x0) + max(name_w, pill_w) + int(g["pad_r"])
+    card_h = 2 + int(g["pad_t"]) * 2 + ring + 2
+    # soft shadow + card
+    sh = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((x0, y0 + 10, x0 + card_w, y0 + card_h + 10), radius=20, fill=(31, 96, 224, 20))
+    sh = sh.filter(ImageFilter.GaussianBlur(15))
+    base = Image.alpha_composite(im.convert("RGBA"), sh)
+    im.paste(base.convert(im.mode))
+    draw = ImageDraw.Draw(im)
+    draw.rounded_rectangle((x0, y0, x0 + card_w, y0 + card_h), radius=20, fill=(255, 255, 255), outline=CARD_BORDER, width=2)
+    rx, ry = x0 + 2 + int(g["pad_l"]), y0 + 2 + int(g["pad_t"])
+    _paste_circle(im, _grad_fill((ring, ring)), rx, ry, ring)
+    inner = int(g["inner"])
+    off = (ring - inner) // 2
+    _paste_circle(im, Image.new("RGB", (inner, inner), (255, 255, 255)), rx + off, ry + off, inner)
+    if badge is not None:
+        b = badge.convert("RGBA").resize((inner, inner), Image.Resampling.LANCZOS)
+        _r, _g2, _b, a = b.split()
+        b.putalpha(ImageChops.multiply(a, _circle_mask(inner)))
+        im.paste(b, (rx + off, ry + off), b)
+    draw = ImageDraw.Draw(im)
+    nb = nf.getbbox("H")
+    name_top = ry + 6
+    _draw_tracked(draw, (tx, name_top - nb[1]), name, nf, INK, ntr)
+    py = name_top + (nb[3] - nb[1]) + int(g["pill_gap"]) + 2
+    _draw_pill(im, None, tx, py, ph, int(g["pill_font"]), int(g["pill_dot"]), label)
+
 def _fill_kind(kind: str, name: str, shown_url: str, logo, logo_scale: float = DEFAULT_LOGO_SCALE, badge: str = "", code: str = "", variant: str = "", badge_img: Image.Image | None = None) -> Image.Image:
     spec = _spec(variant)[kind]
     im = _base(kind, variant).copy()
+    label = badge or "Media Partner"
+    if "group" in spec:
+        im = im.convert("RGB")
+        src_badge = badge_img
+        if src_badge is None and logo is not None:
+            if hasattr(logo, "seek"):
+                logo.seek(0)
+            src = Image.open(logo)
+            src_badge = _partner_badge(src, int(spec["group"]["inner"]) * 3, logo_scale, photo=_is_photo(src))
+        _draw_banner_group(im, spec["group"], name, label, src_badge)
+        foot = spec["footer"]
+        size = int(foot["size"])
+        _draw_gradient_tracked(im, (float(foot["x"]), float(foot["y"])), shown_url, _font("extrabold", size), float(foot["tracking"]) * size)
+        return im
+    if "pill" in spec:
+        badge = ""
     if badge:
         if im.mode != "RGBA":
             im = im.convert("RGBA")
@@ -304,6 +441,24 @@ def _fill_kind(kind: str, name: str, shown_url: str, logo, logo_scale: float = D
         draw = ImageDraw.Draw(im)
 
     name_s = spec["name"]
+    if name_s.get("align") == "center":
+        im2 = im if im.mode == "RGB" else im.convert("RGB")
+        _draw_name_centered(im2, name_s, name)
+        ps = spec["pill"]
+        _draw_pill(im2, float(ps["cx"]), None, float(ps["y"]), int(ps["h"]), int(ps["font"]), int(ps["dot"]), label)
+        im = im2
+        draw = ImageDraw.Draw(im)
+        foot = spec["footer"]
+        size = int(foot["size"])
+        font = _font("extrabold", size)
+        tracking = float(foot["tracking"]) * size
+        y = float(foot["y"])
+        prefix = f"Code {code}: 10% off · " if code else "Register: "
+        full_w = _tracked_width(prefix + shown_url, font, tracking)
+        x = (im.width - full_w) / 2
+        end_x = _draw_tracked(draw, (x, y), prefix, font, INK, tracking)
+        _draw_gradient_tracked(im, (end_x, y), shown_url, font, tracking)
+        return im
     font, lines, top, tracking = _fit_company(
         name, int(name_s["max"]), int(name_s["min"]), int(name_s["width"]), float(name_s["y"])
     )
@@ -534,9 +689,14 @@ def badge_from_poster(data: bytes) -> Image.Image | None:
     Returns None when the circle is empty (plain white)."""
     im = Image.open(io.BytesIO(data)).convert("RGB")
     boxes = {(1080, 1350): (62, 256, 160), (1080, 1080): (61, 231, 130)}
+    # v3 layout: the logo sits in a white partner card at the top right
+    v3 = {(1080, 1350): ((740, 365), (802, 78, 140)), (1080, 1080): ((775, 318), (833, 67, 118))}
     spec = boxes.get(im.size)
     if not spec:
         return None
+    probe = v3.get(im.size)
+    if probe and min(im.getpixel(probe[0])) >= 250:
+        spec = probe[1]
     x, y, w = spec
     crop = im.crop((x, y, x + w, y + w))
     inner = crop.crop((int(w * 0.2), int(w * 0.2), int(w * 0.8), int(w * 0.8)))

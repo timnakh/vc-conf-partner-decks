@@ -1,0 +1,9 @@
+@import url("poster_v2.css");
+
+.pcard { position:absolute; background:#fff; border:2px solid var(--line); border-radius:26px; box-shadow:0 10px 30px rgba(31,96,224,0.08); }
+.pname { position:absolute; text-align:center; font-weight:800; letter-spacing:-0.03em; line-height:1.05; color:var(--ink); display:flex; align-items:center; justify-content:center; }
+.cpill { position:absolute; display:flex; align-items:center; justify-content:center; background:var(--bg); border:2px solid var(--line); border-radius:999px; font-weight:800; letter-spacing:-0.01em; white-space:nowrap; }
+.cpill .dot { border-radius:50%; background:var(--grad); flex:none; }
+.subline { font-weight:600; color:var(--muted); letter-spacing:-0.015em; }
+.subline b { color:var(--ink); font-weight:800; }
+.logo-circle img.full { width:100%; height:100%; object-fit:cover; }

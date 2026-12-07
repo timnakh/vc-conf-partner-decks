@@ -1,85 +1,103 @@
 {
   "portrait": {
-    "file": "portrait_v2.png",
+    "file": "portrait_v3.png",
     "size": [
       1080,
       1350
     ],
     "logo": {
-      "x": 62,
-      "y": 256,
-      "w": 160
+      "x": 802,
+      "y": 78,
+      "w": 140
     },
     "name": {
-      "x": 261,
-      "y": 271,
-      "width": 763,
-      "max": 58,
-      "min": 34,
-      "tracking": -0.03
+      "cx": 872,
+      "y": 236,
+      "width": 268,
+      "height": 78,
+      "max": 34,
+      "min": 22,
+      "align": "center"
+    },
+    "pill": {
+      "cx": 872,
+      "y": 322,
+      "h": 42,
+      "font": 20,
+      "dot": 11
     },
     "footer": {
-      "y": 1272.9,
+      "y": 1256,
       "size": 30,
       "tracking": -0.02
     }
   },
   "square": {
-    "file": "square_v2.png",
+    "file": "square_v3.png",
     "size": [
       1080,
       1080
     ],
     "logo": {
-      "x": 61,
-      "y": 231,
-      "w": 130
+      "x": 833,
+      "y": 67,
+      "w": 118
     },
     "name": {
-      "x": 222,
-      "y": 239.9,
-      "width": 800,
-      "max": 52,
-      "min": 32,
-      "tracking": -0.03
+      "cx": 892,
+      "y": 198,
+      "width": 232,
+      "height": 66,
+      "max": 30,
+      "min": 20,
+      "align": "center"
+    },
+    "pill": {
+      "cx": 892,
+      "y": 272,
+      "h": 38,
+      "font": 18,
+      "dot": 10
     },
     "footer": {
-      "y": 1018.2,
+      "y": 1010,
       "size": 28,
       "tracking": -0.02
     }
   },
   "banner": {
-    "file": "banner_v2.png",
+    "file": "banner_v3.png",
     "size": [
       1200,
       600
     ],
+    "group": {
+      "x": 56,
+      "y": 354,
+      "ring": 72,
+      "inner": 66,
+      "pad_l": 14,
+      "pad_t": 12,
+      "gap": 18,
+      "pad_r": 30,
+      "name_max": 26,
+      "name_min": 18,
+      "name_width": 440,
+      "pill_h": 30,
+      "pill_font": 14,
+      "pill_dot": 9,
+      "pill_gap": 8
+    },
     "logo": {
-      "x": 61,
+      "x": 75,
       "y": 369,
       "w": 66
     },
-    "name": {
-      "x": 148,
-      "y": 368,
-      "width": 470,
-      "max": 30,
-      "min": 18,
-      "tracking": -0.03,
-      "pin_top": true
-    },
     "footer": {
-      "x": 339,
-      "y": 483,
-      "size": 22,
+      "x": 340,
+      "y": 492,
+      "size": 24,
       "tracking": -0.01,
-      "cover": [
-        328,
-        476,
-        610,
-        522
-      ],
       "url_only": true
     }
   }
