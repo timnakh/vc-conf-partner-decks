@@ -430,20 +430,20 @@ def investor_copy(c: dict) -> dict:
         "headline": "Meet 15 founders matched to your thesis in one day",
         "newsletter": _blocks(
             "Investing in 2027? Meet 15 founders matched to your thesis in one afternoon.",
-            "At Virtual VC Conf (Jan 27-29, online), active investors get a **complimentary 3-day VIP pass**. In return, they take **15 short 1:1 pitches** on Jan 28 (8 minutes each, about 2 hours) with founders matched to their sector, stage and region. You see the decks in advance and pick who you want to meet.",
-            f"It's the largest online conference for founders and investors: 8,800+ registered for the last edition, including 1,300+ investors. Speakers include {P1_SPEAKERS}.",
+            "At Virtual VC Conf (Jan 27-29, online), active investors get a **complimentary 3-day VIP pass**. In return, they take **15 short 1:1 pitches** on Jan 28 (8 minutes each, about 2 hours). You see startup decks in advance and pick the founders you want to meet; the rest are matched to your sector, stage and region.",
+            f"It's the largest online conference for founders and investors: 8,800+ registered for the last edition, including 1,300+ investors. Choose from 3,300+ startups that registered last edition. Speakers include {P1_SPEAKERS}.",
             who,
             "Day 1 has top VC panels and investor-led breakout rooms, and Day 3 is for family offices and LPs.",
-            f"The pass is for investors with 2+ investments in the last 12 months. Apply here:\n{link}",
-            f"Founders in your network get 10% off any pass with code **{code}**.",
+            f"The pass is for investors with 2+ investments in the last 12 months. **Apply for a free investor pass:**\n{link}",
+            f"P.S. Founders in your network get 10% off any pass with code **{code}**.",
         ),
         "linkedin": _li(
             c,
             "Investing in 2027? Meet 15 founders matched to your thesis in one afternoon.\n\n"
-            "At Virtual VC Conf (Jan 27-29, online), active investors get a complimentary 3-day VIP pass. In return, they take 15 short 1:1 pitches on Jan 28 (8 minutes each, about 2 hours) with founders matched to their sector, stage and region. You see the decks in advance and pick who you want to meet.\n\n"
-            "It's the largest online conference for founders and investors: 8,800+ registered for the last edition, including 1,300+ investors.\n\n"
-            f"For investors with 2+ investments in the last 12 months. Apply: {li}\n\n"
-            f"Founders: code {code} gives 10% off any pass.",
+            "At Virtual VC Conf (Jan 27-29, online), active investors get a complimentary 3-day VIP pass. In return, they take 15 short 1:1 pitches on Jan 28 (8 minutes each, about 2 hours). You see startup decks in advance and pick the founders you want to meet; the rest are matched to your sector, stage and region.\n\n"
+            "It's the largest online conference for founders and investors: 8,800+ registered for the last edition, including 1,300+ investors. Choose from 3,300+ startups that registered last edition.\n\n"
+            f"For investors with 2+ investments in the last 12 months. Apply for a free investor pass: {li}\n\n"
+            f"P.S. Founders: code {code} gives 10% off any pass.",
         ),
         "note": POSTER_NOTE,
         "banner_hint": BANNER_HINT,
