@@ -106,6 +106,10 @@
 <main>
   <h1>Календарь медиапартнёров</h1>
   <p class="lead">Цвет плашки — партнёр. ✓ вышел, ⏰ напомнили, ⚠ просрочено. Черновик — жёлтый пунктир.</p>
+  <div class="row" style="margin:0 0 12px">
+    <input id="q" type="search" placeholder="Поиск партнёра: название, код или ref" style="max-width:420px;flex:1" autocomplete="off" />
+    <span id="q-n" class="hint"></span>
+  </div>
   <section id="mp-stats" style="margin:0 0 14px"><h2>Результаты МП</h2><p class="hint">загружаю…</p></section>
   <div class="row">
     <button type="button" class="ghost" data-view="dayGridMonth">Месяц</button>
@@ -114,7 +118,6 @@
     <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink);font-size:14px;">
       <input type="checkbox" id="show-drafts" checked /> показывать черновики
     </label>
-    <input id="q" type="search" placeholder="партнёр" style="max-width:180px" />
     <select id="f-status">
       <option value="">все статусы</option>
       <option>planned</option><option>reminded</option><option>published</option>
@@ -191,6 +194,12 @@ async function j(url, opts) {
 function esc(v) {
   return String(v ?? "").replace(/[&<>"]/g, s => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[s]));
 }
+function qVal() { return (document.getElementById("q").value || "").trim().toLowerCase(); }
+function qHit(...vals) {
+  const q = qVal();
+  if (!q) return true;
+  return vals.some(v => String(v ?? "").toLowerCase().includes(q));
+}
 function chShort(ch) { return CH[ch] || "X"; }
 function todayIso() { return DATA.today || new Date().toISOString().slice(0,10); }
 // Состояние выхода (группа = партнёр + дата):
@@ -229,12 +238,11 @@ function grouped(list) {
 }
 function filtered() {
   const drafts = document.getElementById("show-drafts").checked;
-  const q = document.getElementById("q").value.trim().toLowerCase();
   const st = document.getElementById("f-status").value;
   const ch = document.getElementById("f-channel").value;
   return DATA.events.filter(e => {
     if (!drafts && !e.confirmed) return false;
-    if (q && !e.company.toLowerCase().includes(q) && !(e.code||"").toLowerCase().includes(q)) return false;
+    if (!qHit(e.company, e.code)) return false;
     if (st && e.status !== st) return false;
     if (ch && e.channel !== ch) return false;
     return true;
@@ -274,7 +282,7 @@ function renderToday() {
   const sum = (g.total
     ? `<div class="prog-sum">Вышло <b>${g.done || 0}</b> · осталось <b>${g.left || 0}</b></div>`
     : "");
-  const vis = (DATA.timeline || []).filter(x => document.getElementById("show-drafts").checked || x.confirmed);
+  const vis = (DATA.timeline || []).filter(x => (document.getElementById("show-drafts").checked || x.confirmed) && qHit(x.company, x.code));
   const open = vis.filter(x => (x.pubs || []).some(pub => pub.status !== "published"));
   const closed = vis.length - open.length;
   const board = open.map(x => {
@@ -288,7 +296,7 @@ function renderToday() {
 function renderTl() {
   const drafts = document.getElementById("show-drafts").checked;
   const months = [["2026-11","Ноя"],["2026-12","Дек"],["2027-01","Янв"]];
-  const rows = (DATA.timeline||[]).filter(p => drafts || p.confirmed);
+  const rows = (DATA.timeline||[]).filter(p => (drafts || p.confirmed) && qHit(p.company, p.code));
   const cells = p => months.map(([ym]) => {
     const pubs = (p.pubs||[]).filter(x => x.date.startsWith(ym));
     const groups = grouped(pubs.map(x => ({...x, partner_id: p.id, company: p.company, confirmed: p.confirmed, color: p.color})));
@@ -496,6 +504,7 @@ async function load() {
   try { refreshCal(); } catch (err) {
     msg.innerHTML = "<span class='err'>" + esc(err.message) + "</span>";
   }
+  if (qVal()) onSearch();
 }
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
   document.getElementById("tl").style.display = "none";
@@ -507,10 +516,26 @@ document.getElementById("btn-tl").onclick = () => {
   document.getElementById("tl").style.display = "block";
   renderTl();
 };
-["show-drafts","q","f-status","f-channel"].forEach(id => {
+["show-drafts","f-status","f-channel"].forEach(id => {
   document.getElementById(id).addEventListener("input", refreshCal);
   document.getElementById(id).addEventListener("change", refreshCal);
 });
+function onSearch() {
+  const raw = document.getElementById("q").value.trim();
+  const url = new URL(location.href);
+  if (raw) url.searchParams.set("q", raw); else url.searchParams.delete("q");
+  history.replaceState(null, "", url);
+  try { refreshCal(); } catch {}
+  renderStats();
+  if (document.getElementById("tl").style.display !== "none") renderTl();
+  const n = raw ? new Set(filtered().map(e => e.partner_id)).size : null;
+  document.getElementById("q-n").textContent = raw ? `в календаре: ${n}` : "";
+}
+(() => {
+  const q0 = new URL(location.href).searchParams.get("q");
+  if (q0) document.getElementById("q").value = q0;
+})();
+document.getElementById("q").addEventListener("input", onSearch);
 document.getElementById("today").addEventListener("click", e => {
   const a = e.target.closest("[data-open]");
   if (!a) return;
@@ -546,16 +571,29 @@ document.getElementById("btn-add").onclick = async () => {
 async function loadStats() {
   const box = document.getElementById("mp-stats");
   try {
-    const d = await j("/api/calendar/stats");
+    STATS = await j("/api/calendar/stats");
+    renderStats();
+  } catch (err) {
+    box.innerHTML = "<h2>Результаты МП</h2><p class='err'>"+esc(err.message)+"</p>";
+  }
+}
+let STATS = null;
+function renderStats() {
+  const box = document.getElementById("mp-stats");
+  const d = STATS;
+  if (!d) return;
+  try {
     if (d.empty) { box.innerHTML = "<h2>Результаты МП</h2><p class='hint'>Ещё нет данных: их присылает утренняя сверка.</p>"; return; }
     const t = d.totals || {}, p = d.prev_totals || {};
     const hasVisits = "visits" in t;
     const delta = (k) => { const v = (t[k]||0) - (p[k]||0); return d.prev_totals && v && k in p ? `<span class="delta">${v>0?"+":""}${v}</span>` : ""; };
     const card = (k, label, val) => `<div class="m"><b>${val ?? (t[k] ?? 0)}</b>${delta(k)}<small>${label}</small></div>`;
     const conv = (r) => hasVisits && r.visits ? ((r.regs||0)/r.visits*100).toFixed(1)+"%" : "";
-    const rows = (d.rows || []).map(r => `<tr class="${(r.regs||0)+(r.sales||0)+(r.visits||0) ? "" : "zero"}"><td>?${esc(String(r.ref))}</td><td>${esc(r.partner||"")}</td><td>${r.published ?? ""}</td>${hasVisits ? `<td>${r.visits||0}</td>` : ""}<td>${r.regs||0}</td>${hasVisits ? `<td>${conv(r)}</td>` : ""}<td>${r.startups||0}</td><td>${r.investors||0}</td><td>${r.approved_investors||0}</td><td>${r.sales||0}</td><td>${r.revenue ? esc(String(r.revenue)) : ""}</td><td>${esc(r.last_reg||"")}</td></tr>`).join("");
-    const sum = (k) => (d.rows||[]).reduce((a,r)=>a+(r[k]||0),0);
-    const foot = `<tr class="tot"><td></td><td>Итого</td><td>${sum("published")}</td>${hasVisits ? `<td>${sum("visits")}</td>` : ""}<td>${sum("regs")}</td>${hasVisits ? `<td>${sum("visits") ? (sum("regs")/sum("visits")*100).toFixed(1)+"%" : ""}</td>` : ""}<td>${sum("startups")}</td><td>${sum("investors")}</td><td>${sum("approved_investors")}</td><td>${sum("sales")}</td><td>${esc(String(t.revenue||""))}</td><td></td></tr>`;
+    const allRows = d.rows || [];
+    const shownRows = allRows.filter(r => qHit(r.partner, r.ref, "?" + r.ref));
+    const rows = shownRows.map(r => `<tr class="${(r.regs||0)+(r.sales||0)+(r.visits||0) ? "" : "zero"}"><td>?${esc(String(r.ref))}</td><td>${esc(r.partner||"")}</td><td>${r.published ?? ""}</td>${hasVisits ? `<td>${r.visits||0}</td>` : ""}<td>${r.regs||0}</td>${hasVisits ? `<td>${conv(r)}</td>` : ""}<td>${r.startups||0}</td><td>${r.investors||0}</td><td>${r.approved_investors||0}</td><td>${r.sales||0}</td><td>${r.revenue ? esc(String(r.revenue)) : ""}</td><td>${esc(r.last_reg||"")}</td></tr>`).join("");
+    const sum = (k) => shownRows.reduce((a,r)=>a+(r[k]||0),0);
+    const foot = `<tr class="tot"><td></td><td>${qVal() ? "Итого по найденным (" + shownRows.length + ")" : "Итого"}</td><td>${sum("published")}</td>${hasVisits ? `<td>${sum("visits")}</td>` : ""}<td>${sum("regs")}</td>${hasVisits ? `<td>${sum("visits") ? (sum("regs")/sum("visits")*100).toFixed(1)+"%" : ""}</td>` : ""}<td>${sum("startups")}</td><td>${sum("investors")}</td><td>${sum("approved_investors")}</td><td>${sum("sales")}</td><td>${qVal() ? "" : esc(String(t.revenue||""))}</td><td></td></tr>`;
     const notes = (d.notes || []).map(n => `<li>${esc(n)}</li>`).join("");
     const when = (d.updated_at || d.saved_at || "").replace("T"," ").slice(0,16);
     const gaNote = d.ga && !d.ga.ok ? `<p class="err">GA: ${esc(d.ga.error)}</p>` : (hasVisits ? "" : `<p class="hint">Визиты из Google Analytics появятся после подключения GA4.</p>`);
