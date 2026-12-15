@@ -1323,6 +1323,30 @@ async def agent_stats_save(request: Request):
     return {"ok": True}
 
 
+_SITE_MP = {"t": 0.0, "n": None}
+
+
+def _site_mp_count():
+    """Number of cards in the Media Partners block (#sponsors-partners) on vcconf.com; cached 5 min."""
+    import time
+    import urllib.request
+    if time.time() - _SITE_MP["t"] < 300 and _SITE_MP["n"] is not None:
+        return _SITE_MP["n"]
+    req = urllib.request.Request("https://vcconf.com/", headers={"User-Agent": "Mozilla/5.0 (vc-conf-partner-decks)"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        html = r.read().decode("utf-8", "ignore")
+    i = html.find('id="sponsors-partners"')
+    if i < 0:
+        return _SITE_MP["n"]
+    sec = html[i:]
+    end = sec.find("</section>")
+    if end > 0:
+        sec = sec[:end]
+    n = len(re.findall(r"<img\b", sec))
+    _SITE_MP.update(t=time.time(), n=n)
+    return n
+
+
 @app.get("/api/calendar/stats")
 def calendar_stats():
     import json as _json
@@ -1356,6 +1380,13 @@ def calendar_stats():
         for r in cur.get("rows", []):
             r["published"] = by_ref.get(str(r.get("ref")), 0)
         cur.setdefault("totals", {})["published"] = sum(by_ref.values())
+    except Exception:
+        pass
+    # live: how many media partner cards are on vcconf.com right now
+    try:
+        n_site = _site_mp_count()
+        if n_site is not None:
+            cur.setdefault("totals", {})["mp_on_site"] = n_site
     except Exception:
         pass
     # partners with publications first, then by results
@@ -1632,7 +1663,7 @@ def api_partner_poster(pid: int, kind: str):
     """Download one saved poster of a partner as a file (proxied, so the browser saves it)."""
     import urllib.request
 
-    field = POSTER_FIELDS.get(kind)
+    field = "logo_url" if kind == "logo" else POSTER_FIELDS.get(kind)
     if not field:
         raise HTTPException(404, "kind: portrait, square или banner")
     try:
@@ -1654,7 +1685,9 @@ def api_partner_poster(pid: int, kind: str):
     else:
         raise HTTPException(502, f"хранилище не ответило: {last}")
     name = Path(url.split("?")[0]).name or f"{kind}.png"
-    return Response(data, media_type="image/png", headers={"Content-Disposition": _disposition(name)})
+    ext = name.rsplit(".", 1)[-1].lower()
+    mt = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "svg": "image/svg+xml"}.get(ext, "image/png")
+    return Response(data, media_type=mt, headers={"Content-Disposition": _disposition(name)})
 
 
 @app.get("/api/partners/{pid}")
