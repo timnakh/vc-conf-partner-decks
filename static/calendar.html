@@ -20,7 +20,8 @@
     h1 { font-size:28px; letter-spacing:-.03em; margin:0 0 6px; }
     h2 { font-size:15px; margin:0 0 10px; }
     .hint { color:var(--muted); font-size:13px; }
-    .fxi { color:var(--muted); font-size:11px; margin-left:3px; cursor:help; vertical-align:super; }
+    .fxi { color:var(--muted); font-size:13px; margin-left:3px; padding:2px 4px; cursor:pointer; vertical-align:super; position:relative; }
+    .fxi.open::after { content:attr(data-tip); position:absolute; right:0; top:1.6em; z-index:50; width:max-content; max-width:min(280px, 80vw); white-space:normal; text-align:left; font-size:12px; line-height:1.35; font-weight:400; color:var(--text, #222); background:#fff; border:1px solid #ddd; border-radius:6px; padding:6px 8px; box-shadow:0 2px 8px rgba(0,0,0,.12); }
     .lead { color:var(--muted); margin:0 0 16px; }
     #today .num { color:#94a3b8; font-variant-numeric:tabular-nums; min-width:1.6em; display:inline-block; }
     .layout { display:grid; grid-template-columns: 280px minmax(0,1fr); gap:14px; }
@@ -593,7 +594,7 @@ function renderStats() {
     const fx = d.fx || {};
     const fxLine = fx.eur_usd ? `курс${fx.source === "fallback" ? " (примерный)" : ""}: 1 EUR = ${fx.eur_usd.toFixed(2)} USD, 1 GBP = ${fx.gbp_usd.toFixed(2)} USD${fx.date ? " на " + fx.date : ""}` : "";
     const usd = (n) => "$" + Math.round(n).toLocaleString("en-US");
-    const fxTip = (orig) => `<span class="fxi" title="${esc("Оригинал: " + orig + (fxLine ? " · " + fxLine : ""))}">ⓘ</span>`;
+    const fxTip = (orig) => { const tip = esc("Оригинал: " + orig + (fxLine ? " · " + fxLine : "")); return `<span class="fxi" tabindex="0" role="button" title="${tip}" data-tip="${tip}">ⓘ</span>`; };
     const money = (o) => !o || !o.revenue ? "" : ("revenue_usd" in o ? usd(o.revenue_usd) + (o.revenue_fx ? fxTip(o.revenue_orig) : "") : esc(String(o.revenue)));
     const conv = (r) => hasVisits && r.visits ? ((r.regs||0)/r.visits*100).toFixed(1)+"%" : "";
     const allRows = d.rows || [];
@@ -625,6 +626,13 @@ function renderStats() {
 }
 loadStats();
 load().catch(err => { document.getElementById("msg").innerHTML = "<span class='err'>"+esc(err.message)+"</span>"; });
+
+  // (i) hints: tap/click toggles the hint (title tooltips don't work on phones)
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest(".fxi");
+    document.querySelectorAll(".fxi.open").forEach(x => { if (x !== t) x.classList.remove("open"); });
+    if (t) { t.classList.toggle("open"); e.stopPropagation(); }
+  });
 </script>
 </body>
 </html>
