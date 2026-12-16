@@ -20,6 +20,7 @@
     h1 { font-size:28px; letter-spacing:-.03em; margin:0 0 6px; }
     h2 { font-size:15px; margin:0 0 10px; }
     .hint { color:var(--muted); font-size:13px; }
+    .fxi { color:var(--muted); font-size:11px; margin-left:3px; cursor:help; vertical-align:super; }
     .lead { color:var(--muted); margin:0 0 16px; }
     #today .num { color:#94a3b8; font-variant-numeric:tabular-nums; min-width:1.6em; display:inline-block; }
     .layout { display:grid; grid-template-columns: 280px minmax(0,1fr); gap:14px; }
@@ -589,12 +590,17 @@ function renderStats() {
     const hasVisits = "visits" in t;
     const delta = (k) => { const v = (t[k]||0) - (p[k]||0); return d.prev_totals && v && k in p ? `<span class="delta">${v>0?"+":""}${v}</span>` : ""; };
     const card = (k, label, val) => `<div class="m"><b>${val ?? (t[k] ?? 0)}</b>${delta(k)}<small>${label}</small></div>`;
+    const fx = d.fx || {};
+    const fxLine = fx.eur_usd ? `курс${fx.source === "fallback" ? " (примерный)" : ""}: 1 EUR = ${fx.eur_usd.toFixed(2)} USD, 1 GBP = ${fx.gbp_usd.toFixed(2)} USD${fx.date ? " на " + fx.date : ""}` : "";
+    const usd = (n) => "$" + Math.round(n).toLocaleString("en-US");
+    const fxTip = (orig) => `<span class="fxi" title="${esc("Оригинал: " + orig + (fxLine ? " · " + fxLine : ""))}">ⓘ</span>`;
+    const money = (o) => !o || !o.revenue ? "" : ("revenue_usd" in o ? usd(o.revenue_usd) + (o.revenue_fx ? fxTip(o.revenue_orig) : "") : esc(String(o.revenue)));
     const conv = (r) => hasVisits && r.visits ? ((r.regs||0)/r.visits*100).toFixed(1)+"%" : "";
     const allRows = d.rows || [];
     const shownRows = allRows.filter(r => qHit(r.partner, r.ref, "?" + r.ref));
-    const rows = shownRows.map((r, i) => `<tr class="${(r.regs||0)+(r.sales||0)+(r.visits||0) ? "" : "zero"}"><td class="hint">${i + 1}</td><td>?${esc(String(r.ref))}</td><td>${esc(r.partner||"")}</td><td>${r.published ?? ""}</td>${hasVisits ? `<td>${r.visits||0}</td>` : ""}<td>${r.regs||0}</td>${hasVisits ? `<td>${conv(r)}</td>` : ""}<td>${r.startups||0}</td><td>${r.investors||0}</td><td>${r.approved_investors||0}</td><td>${r.sales||0}</td><td>${r.revenue ? esc(String(r.revenue)) : ""}</td><td>${esc(r.last_reg||"")}</td></tr>`).join("");
+    const rows = shownRows.map((r, i) => `<tr class="${(r.regs||0)+(r.sales||0)+(r.visits||0) ? "" : "zero"}"><td class="hint">${i + 1}</td><td>?${esc(String(r.ref))}</td><td>${esc(r.partner||"")}</td><td>${r.published ?? ""}</td>${hasVisits ? `<td>${r.visits||0}</td>` : ""}<td>${r.regs||0}</td>${hasVisits ? `<td>${conv(r)}</td>` : ""}<td>${r.startups||0}</td><td>${r.investors||0}</td><td>${r.approved_investors||0}</td><td>${r.sales||0}</td><td>${money(r)}</td><td>${esc(r.last_reg||"")}</td></tr>`).join("");
     const sum = (k) => shownRows.reduce((a,r)=>a+(r[k]||0),0);
-    const foot = `<tr class="tot"><td></td><td></td><td>${qVal() ? "Итого по найденным (" + shownRows.length + ")" : "Итого"}</td><td>${sum("published")}</td>${hasVisits ? `<td>${sum("visits")}</td>` : ""}<td>${sum("regs")}</td>${hasVisits ? `<td>${sum("visits") ? (sum("regs")/sum("visits")*100).toFixed(1)+"%" : ""}</td>` : ""}<td>${sum("startups")}</td><td>${sum("investors")}</td><td>${sum("approved_investors")}</td><td>${sum("sales")}</td><td>${qVal() ? "" : esc(String(t.revenue||""))}</td><td></td></tr>`;
+    const foot = `<tr class="tot"><td></td><td></td><td>${qVal() ? "Итого по найденным (" + shownRows.length + ")" : "Итого"}</td><td>${sum("published")}</td>${hasVisits ? `<td>${sum("visits")}</td>` : ""}<td>${sum("regs")}</td>${hasVisits ? `<td>${sum("visits") ? (sum("regs")/sum("visits")*100).toFixed(1)+"%" : ""}</td>` : ""}<td>${sum("startups")}</td><td>${sum("investors")}</td><td>${sum("approved_investors")}</td><td>${sum("sales")}</td><td>${qVal() ? (shownRows.some(r => "revenue_usd" in r) ? (sum("revenue_usd") ? usd(sum("revenue_usd")) + (shownRows.some(r => r.revenue_fx) ? fxTip(shownRows.filter(r => r.revenue).map(r => r.revenue_orig).join(" + ")) : "") : "") : "") : money(t)}</td><td></td></tr>`;
     const notes = (d.notes || []).map(n => `<li>${esc(n)}</li>`).join("");
     const when = (d.updated_at || d.saved_at || "").replace("T"," ").slice(0,16);
     const gaNote = d.ga && !d.ga.ok ? `<p class="err">GA: ${esc(d.ga.error)}</p>` : (hasVisits ? "" : `<p class="hint">Визиты из Google Analytics появятся после подключения GA4.</p>`);
@@ -609,7 +615,7 @@ function renderStats() {
         ${card("investors","инвесторов")}
         ${card("approved_investors","одобр. инвесторов")}
         ${card("sales","продаж")}
-        ${t.revenue ? card("revenue","выручка", esc(String(t.revenue))) : ""}
+        ${t.revenue ? card("revenue","выручка", money(t)) : ""}
       </div>
       <div class="st-tbl"><table><thead><tr><th>#</th><th>Ref</th><th>Партнёр</th><th>Выходов</th>${hasVisits ? "<th>Визиты</th>" : ""}<th>Регов</th>${hasVisits ? "<th>Конв.</th>" : ""}<th>Стартапы</th><th>Инвесторы</th><th>Одобр. инв.</th><th>Продажи</th><th>Выручка</th><th>Последняя рег.</th></tr></thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>
       ${gaNote}${notes ? `<ul class="hint">${notes}</ul>` : ""}`;

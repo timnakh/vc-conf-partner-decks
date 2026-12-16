@@ -1347,6 +1347,60 @@ def _site_mp_count():
     return n
 
 
+_FX = {"t": 0.0, "usd_per": None, "date": "", "source": ""}
+_FX_FALLBACK = {"USD": 1.0, "EUR": 1.08, "GBP": 1.27}
+_CUR_SYMBOL = {"$": "USD", "€": "EUR", "£": "GBP"}
+
+
+def _fx_usd_per():
+    """USD value of 1 unit of each currency, live from open.er-api.com, cached 6h; static fallback."""
+    import time
+    import json as _json
+    import urllib.request
+    if _FX["usd_per"] and time.time() - _FX["t"] < 6 * 3600:
+        return _FX
+    try:
+        req = urllib.request.Request("https://open.er-api.com/v6/latest/USD", headers={"User-Agent": "vc-conf-partner-decks"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = _json.loads(r.read().decode())
+        rates = data.get("rates") or {}
+        usd_per = {c: (1.0 / rates[c]) for c in ("EUR", "GBP") if rates.get(c)}
+        usd_per["USD"] = 1.0
+        date = (data.get("time_last_update_utc") or "")[5:16]
+        _FX.update(t=time.time(), usd_per=usd_per, date=date, source="live")
+    except Exception:
+        if not _FX["usd_per"]:
+            _FX.update(t=time.time() - 5 * 3600, usd_per=dict(_FX_FALLBACK), date="", source="fallback")
+    return _FX
+
+
+def _money_parts(text):
+    """'499 EUR + 461 USD' / '€499 + $461' -> [(499.0, 'EUR'), (461.0, 'USD')]."""
+    out = []
+    pat = r"([$€£])\s*(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s*([A-Z]{3})\b"
+    for sym, num1, num2, code in re.findall(pat, str(text or "")):
+        cur = code or _CUR_SYMBOL.get(sym, "USD")
+        try:
+            out.append((float((num1 or num2).replace(",", "")), cur))
+        except ValueError:
+            pass
+    return out
+
+
+def _to_usd(text, fx):
+    """Returns (usd_total, has_foreign, unknown_currencies) for a revenue string."""
+    total, foreign, unknown = 0.0, False, []
+    for amount, cur in _money_parts(text):
+        rate = (fx.get("usd_per") or {}).get(cur)
+        if rate is None:
+            unknown.append(cur)
+            continue
+        if cur != "USD":
+            foreign = True
+        total += amount * rate
+    return total, foreign, unknown
+
+
 @app.get("/api/calendar/stats")
 def calendar_stats():
     import json as _json
@@ -1387,6 +1441,26 @@ def calendar_stats():
         n_site = _site_mp_count()
         if n_site is not None:
             cur.setdefault("totals", {})["mp_on_site"] = n_site
+    except Exception:
+        pass
+    # revenue in USD: EUR/GBP converted at the current rate, original amounts kept for the (i) hint
+    try:
+        fx = _fx_usd_per()
+        for r in cur.get("rows", []):
+            if r.get("revenue"):
+                usd, foreign, unknown = _to_usd(r["revenue"], fx)
+                r["revenue_usd"] = round(usd)
+                r["revenue_orig"] = str(r["revenue"])
+                r["revenue_fx"] = foreign or bool(unknown)
+        t = cur.setdefault("totals", {})
+        if t.get("revenue"):
+            usd, foreign, unknown = _to_usd(t["revenue"], fx)
+            t["revenue_usd"] = round(usd)
+            t["revenue_orig"] = str(t["revenue"])
+            t["revenue_fx"] = foreign or bool(unknown)
+        cur["fx"] = {"eur_usd": round((fx["usd_per"] or {}).get("EUR", 0), 4),
+                     "gbp_usd": round((fx["usd_per"] or {}).get("GBP", 0), 4),
+                     "date": fx.get("date", ""), "source": fx.get("source", "")}
     except Exception:
         pass
     # partners with publications first, then by results
